@@ -10,7 +10,7 @@ export { match, groupByDiscipline, diffChecklists } from './engine'
 const RULESETS: Partial<Record<Jurisdiction, RuleSet>> = {
   EE: EE_RULESET,
   GB: GB_RULESET, // England only (v1)
-  ES: ES_RULESET, // Building Code (CTE) only: fire, accessibility, energy, noise, health. No LOE, site safety or licensing yet
+  ES: ES_RULESET, // CTE, LOE, RD 1627/1997 and Madrid city licensing
 }
 
 export function getRuleSet(jurisdiction: Jurisdiction): RuleSet | null {

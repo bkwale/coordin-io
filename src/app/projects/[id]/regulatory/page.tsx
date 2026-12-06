@@ -155,7 +155,7 @@ export default function RegulatoryPage() {
     )}
     <div className="flex gap-6 items-start">
       {/* ── Questionnaire ─────────────────────────────────── */}
-      <aside className="w-[340px] shrink-0 rounded-xl border border-surface-200 bg-white p-5 sticky top-4">
+      <aside className="w-[340px] shrink-0 rounded-xl border border-surface-200 bg-white p-5 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
         <DocumentPrefill
           jurisdiction={form.jurisdiction}
           projectId={projectId}
@@ -167,7 +167,7 @@ export default function RegulatoryPage() {
         <div className="flex items-center gap-2 mb-1"><Scale className="w-4 h-4 text-accent-600" /><h2 className="text-[14px] font-semibold text-ink-900">Project parameters</h2></div>
         <p className="text-[11px] text-ink-400 mb-4">Answer what you know. The engine only uses deterministic rules — no AI judgement.</p>
 
-        <Field label="Jurisdiction"><Select value={form.jurisdiction} onChange={(v) => switchJurisdiction(v as Params['jurisdiction'])} options={[['EE', 'Estonia — Ehitusseadustik'], ['GB', 'England — planning, Building Regs, BSA, CDM'], ['ES', 'Spain — Building Code (CTE) only'], ['PL', 'Poland — rule set coming', true]]} /></Field>
+        <Field label="Jurisdiction"><Select value={form.jurisdiction} onChange={(v) => switchJurisdiction(v as Params['jurisdiction'])} options={[['EE', 'Estonia — Ehitusseadustik'], ['GB', 'England — planning, Building Regs, BSA, CDM'], ['ES', 'Spain — CTE, LOE, site safety, Madrid licensing'], ['PL', 'Poland — rule set coming', true]]} /></Field>
         {isGB && <p className="text-[10px] text-ink-400 -mt-1 mb-2">England only. Wales, Scotland and Northern Ireland have their own rules and are not covered yet.</p>}
         {isES && <Field label="Use (as the Building Code names it)"><Select value={form.esUse ?? 'administrativo'} onChange={(v) => setForm((f) => ({ ...f, esUse: v as Params['esUse'], buildingType: v === 'vivienda' ? 'apartment_block' : 'non_residential' }))} options={ES_USES} /></Field>}
         {!isES && <Field label="Building type"><Select value={form.buildingType} onChange={(v) => set('buildingType', v as Params['buildingType'])} options={[['detached_house', 'Detached house'], ['semi_detached', 'Semi-detached'], ['terraced', 'Terraced'], ['apartment_block', 'Apartment block'], ['non_residential', 'Non-residential'], ['other', 'Other']]} /></Field>}

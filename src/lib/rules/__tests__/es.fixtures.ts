@@ -1,5 +1,5 @@
 /**
- * Rules-engine fixtures for Spain — Building Code (CTE) only. Each fixture names the rule IDs that must appear
+ * Rules-engine fixtures for Spain — CTE, LOE, RD 1627/1997 and Madrid licensing. Each fixture names the rule IDs that must appear
  * and the ones that must not. Thresholds are the ones printed in the Documentos Básicos on codigotecnico.org
  * (DB-SI 4 March 2025, DB-SUA and DB-HE 14 June 2022), the consolidated LOE and RD 1627/1997 from the BOE, and Madrid's
  * Ordenanza 6/2022 (version of 22 October 2026). Not yet reviewed by a Spanish architect.
