@@ -4,7 +4,7 @@ import { match, getRuleSet, diffChecklists, type ChecklistItem, type ProjectPara
 /** Prefix on `because` for RULE items that no longer apply but were kept because the architect had worked on them. */
 export const STALE_PREFIX = '[No longer applies with current parameters]'
 
-export const REGISTER_NAME: Record<string, string> = { EE: 'Ehitusseadustik checklist', GB: 'Building Regulations checklist', PL: 'Prawo budowlane checklist', ES: 'CTE checklist' }
+export const REGISTER_NAME: Record<string, string> = { EE: 'Ehitusseadustik checklist', GB: 'Building Regulations checklist', PL: 'Prawo budowlane checklist', ES: 'Spain regulatory checklist (CTE, LOE, RD 1627, Madrid)' }
 
 export type ApplyParametersInput = {
   projectId: string

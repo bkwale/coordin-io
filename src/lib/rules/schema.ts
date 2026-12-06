@@ -49,6 +49,12 @@ export const ProjectParametersSchema = z.object({
   envelopeOver25: z.boolean().optional(),
   dhwLitresPerDay: z.number().min(0).max(10_000_000).optional(),
   esRadonZone: z.enum(['none', 'I', 'II']).optional(),
+  esBudget: z.number().min(0).max(10_000_000_000).optional(),
+  personDays: z.number().int().min(0).max(10_000_000).optional(),
+  designers: z.number().int().min(0).max(1000).optional(),
+  publicClient: z.boolean().optional(),
+  alterConfiguration: z.boolean().optional(),
+  esMadrid: z.boolean().optional(),
 })
 
 export type ProjectParametersInput = z.infer<typeof ProjectParametersSchema>
