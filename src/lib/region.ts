@@ -6,7 +6,7 @@
  */
 
 export type CountryCode = 'EE' | 'GB' | 'ES' | 'NG'
-export type RuleJurisdiction = 'EE' | 'GB'
+export type RuleJurisdiction = 'EE' | 'GB' | 'ES'
 export type CurrencyCode = 'EUR' | 'GBP' | 'NGN' | 'USD'
 export type StageFramework = 'EVS_932' | 'RIBA' | 'ES_PROYECTO' | 'NIGERIAN_CWA' | 'INTERNATIONAL' | 'DESIGN_BUILD' | 'CUSTOM'
 export type BankFormat = 'iban' | 'uk_sort_code' | 'nuban'
@@ -42,9 +42,9 @@ export const COUNTRIES: Record<CountryCode, CountryProfile> = {
     placeholders: { region: 'e.g. Greater Manchester', city: 'e.g. Manchester', postcode: 'e.g. M1 1AE', planningAuthority: 'e.g. Manchester City Council', buildingControl: 'e.g. Registered building control approver or local authority', address: 'e.g. 12 Ancoats Yard, Manchester' },
     planningHint: 'UK local planning authority for this site',
   },
-  // Spain: no rule set yet (jurisdiction null). Mainland and Balearics only: the Canaries, Ceuta and Melilla use other taxes (IGIC, IPSI), not IVA.
+  // Spain: Building Code rule set only (see rules/datasets/es.ts). Mainland and Balearics only: the Canaries, Ceuta and Melilla use other taxes (IGIC, IPSI), not IVA.
   ES: {
-    code: 'ES', name: 'Spain', currency: 'EUR', vatRate: 21, timezone: 'Europe/Madrid', jurisdiction: null, stageFramework: 'ES_PROYECTO', bankFormat: 'iban', phonePrefix: '+34',
+    code: 'ES', name: 'Spain', currency: 'EUR', vatRate: 21, timezone: 'Europe/Madrid', jurisdiction: 'ES', stageFramework: 'ES_PROYECTO', bankFormat: 'iban', phonePrefix: '+34',
     regionLabel: 'Province / region (provincia / comunidad autónoma)',
     placeholders: { region: 'e.g. Comunidad de Madrid', city: 'e.g. Madrid', postcode: 'e.g. 28013', planningAuthority: 'e.g. Ayuntamiento de Madrid (Agencia de Actividades)', buildingControl: 'e.g. Ayuntamiento de Madrid, or a collaborating body (ECU)', address: 'e.g. Calle de Alcalá 45, Madrid' },
     planningHint: 'The town hall (ayuntamiento) that grants the building licence',

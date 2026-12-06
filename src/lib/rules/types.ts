@@ -46,6 +46,19 @@ export interface ProjectParameters {
   boundaryWork?: boolean        // Party Wall etc. Act 1996: work on/near a boundary or party wall
   cilChargingArea?: boolean     // council charges Community Infrastructure Levy
   radonAffectedArea?: boolean   // UKradon map: basic or full protection area
+
+  // ── Spain (ES) — Código Técnico de la Edificación. All optional; a missing answer never invents an obligation ──
+  /** Use as the CTE names it (DB-SI Anejo SI A). Drives most fire, accessibility and energy thresholds. */
+  esUse?: 'administrativo' | 'comercial' | 'publica_concurrencia' | 'residencial_publico' | 'docente' | 'vivienda' | 'aparcamiento'
+  evacuationHeight?: number     // m — altura de evacuación descendente; falls back to building height (never lower than the real figure)
+  occupancy?: number            // persons, calculated per DB-SI SI 3 table 2.1
+  hotelRooms?: number           // alojamientos (Residencial Público)
+  salesArea?: number            // m² — public sales area (Comercial)
+  upperUsefulArea?: number      // m² useful area on floors with no accessible entrance (DB-SUA 9, 1.1.2)
+  fullRenovation?: boolean      // reforma / rehabilitación integral
+  envelopeOver25?: boolean      // > 25% of the thermal envelope renewed together with the heat/cold generators (HE 0)
+  dhwLitresPerDay?: number      // domestic hot water demand (HE 4)
+  esRadonZone?: 'none' | 'I' | 'II'  // DB-HS 6 Apéndice B, looked up by municipality
 }
 
 export interface Rule {
@@ -53,7 +66,7 @@ export interface Rule {
   jurisdiction: Jurisdiction
   discipline: 'permit' | 'design' | 'fire' | 'energy' | 'sound' | 'accessibility' | 'infrastructure' | 'planning' | 'supervision' | 'environment'
   title: string                 // English
-  titleLocal?: string           // Estonian / Polish
+  titleLocal?: string           // Estonian / Polish / Spanish
   citation: string              // '§ 14 lg 3', 'Interior Min. reg. 17 § 6'
   source: string                // 'Ehitusseadustik', 'EVS 842:2003', …
   confidence: 'high' | 'medium' | 'low'

@@ -18,9 +18,9 @@ describe('Spain as a country', () => {
     expect(currencyForCountry('ES')).toBe('EUR')
     expect(COUNTRY_OPTIONS).toContain('ES')
   })
-  it('has no rule set yet, so no questionnaire is opened for it', () => {
-    expect(COUNTRIES.ES.jurisdiction).toBeNull()
-    expect(defaultJurisdiction({ siteCountry: 'Spain', orgCountry: 'ES' })).toBeNull()
+  it('opens the Spanish Building Code questionnaire', () => {
+    expect(COUNTRIES.ES.jurisdiction).toBe('ES')
+    expect(defaultJurisdiction({ siteCountry: 'Spain', orgCountry: 'ES' })).toBe('ES')
     expect(defaultJurisdiction({ siteCountry: 'Estonia', orgCountry: 'ES' })).toBe('EE') // a Spanish firm's Estonian project still gets Estonia
   })
   it('a firm is Spanish from its settings or its head office, and a stale NGN default becomes EUR', () => {

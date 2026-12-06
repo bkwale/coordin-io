@@ -577,10 +577,10 @@ export default function NewProjectPage() {
                   {COUNTRY_OPTIONS.map(c => <option key={c} value={COUNTRIES[c].name}>{COUNTRIES[c].name}</option>)}
                   <option value="OTHER">Other</option>
                 </select>
-                <p className="text-[11px] text-slate-400 mt-1">{ruleSet ? `Coordin builds the ${ruleSet === 'EE' ? 'Estonian' : 'English'} regulatory checklist for this project.` : 'No regulatory rule set for this country yet — everything else works the same.'}</p>
+                <p className="text-[11px] text-slate-400 mt-1">{ruleSet === 'ES' ? 'Coordin builds a Building Code (CTE) checklist for this project: fire, accessibility and energy. Licensing and site safety are not covered yet.' : ruleSet ? `Coordin builds the ${ruleSet === 'EE' ? 'Estonian' : 'English'} regulatory checklist for this project.` : 'No regulatory rule set for this country yet — everything else works the same.'}</p>
               </div>
             </div>
-            <StartFromDocument jurisdiction={ruleSet} onRead={applyReading} onSkip={() => setStep(2)} seedText={briefSeed} />
+            <StartFromDocument jurisdiction={ruleSet === 'ES' ? null : ruleSet} onRead={applyReading} onSkip={() => setStep(2)} seedText={briefSeed} />
           </div>
         )}
 
@@ -867,7 +867,7 @@ export default function NewProjectPage() {
           <div className="space-y-4">
             {ruleSet && !legacyCompliance ? (
               <div className="rounded-lg border border-accent-200 bg-accent-50/50 p-3 text-[13px] text-ink-700">
-                <b>The regulatory checklist is built for you.</b> After you create the project, Coordin opens its Regulatory page{reading ? ' with the document you read, ready to review' : ''} and builds the {ruleSet === 'EE' ? 'Estonian (Ehitusseadustik)' : 'England (planning, Building Regulations, Building Safety Act, CDM)'} checklist — every item with the law it comes from.
+                <b>The regulatory checklist is built for you.</b> After you create the project, Coordin opens its Regulatory page{reading ? ' with the document you read, ready to review' : ''} and builds the {ruleSet === 'EE' ? 'Estonian (Ehitusseadustik)' : ruleSet === 'ES' ? 'Spanish Building Code (CTE: fire, accessibility, energy)' : 'England (planning, Building Regulations, Building Safety Act, CDM)'} checklist — every item with the law it comes from.{ruleSet === 'ES' ? ' Licensing, the health and safety study and who signs the project are not covered yet.' : ''}
               </div>
             ) : (
               <p className="text-sm text-slate-600">Select all applicable compliance and certification requirements.</p>

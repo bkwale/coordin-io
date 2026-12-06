@@ -24,14 +24,19 @@ type Params = {
   conservationArea?: boolean; article4?: boolean; extensionDepth?: number; extensionHeight?: number; extensionStoreys?: number; floodZone?: 1 | 2 | 3
   siteAreaHa?: number; priorityHabitat?: boolean; domesticClient?: boolean; contractors?: number
   constructionDays?: number; peakWorkers?: number; boundaryWork?: boolean; cilChargingArea?: boolean; radonAffectedArea?: boolean
+  esUse?: 'administrativo' | 'comercial' | 'publica_concurrencia' | 'residencial_publico' | 'docente' | 'vivienda' | 'aparcamiento'
+  evacuationHeight?: number; occupancy?: number; hotelRooms?: number; salesArea?: number; upperUsefulArea?: number
+  fullRenovation?: boolean; envelopeOver25?: boolean; dhwLitresPerDay?: number; esRadonZone?: 'none' | 'I' | 'II'
 }
 
 /** Answers that only mean something in one jurisdiction — dropped when the architect switches, so they never reach the other rule set. */
 const EE_ONLY: (keyof Params)[] = ['detailedPlanExists', 'detailedPlanAgeYears', 'urbanArea', 'districtHeatingAvailable', 'seasonalUseOnly', 'placeOfWorship', 'county', 'heatedArea', 'enclosedNetArea', 'nearMajorRoad', 'timberStructure']
 const GB_ONLY: (keyof Params)[] = ['conservationArea', 'article4', 'extensionDepth', 'extensionHeight', 'extensionStoreys', 'floodZone', 'siteAreaHa', 'priorityHabitat', 'domesticClient', 'contractors', 'constructionDays', 'peakWorkers', 'boundaryWork', 'cilChargingArea', 'radonAffectedArea']
+const ES_ONLY: (keyof Params)[] = ['esUse', 'evacuationHeight', 'occupancy', 'hotelRooms', 'salesArea', 'upperUsefulArea', 'fullRenovation', 'envelopeOver25', 'dhwLitresPerDay', 'esRadonZone']
+const ES_USES: [string, string][] = [['administrativo', 'Offices (Administrativo)'], ['comercial', 'Retail (Comercial)'], ['publica_concurrencia', 'Assembly: restaurants, culture, sport (Pública Concurrencia)'], ['residencial_publico', 'Hotel or hostel (Residencial Público)'], ['docente', 'Teaching (Docente)'], ['vivienda', 'Housing (Residencial Vivienda)'], ['aparcamiento', 'Car park (Aparcamiento)']]
 const GB_DEFAULTS: Partial<Params> = { contractors: 1 }
 type Item = { id: string; ruleId: string | null; requirement: string; titleLocal: string | null; citation: string | null; source: string | null; because: string | null; confidence: string | null; comments: string | null; status: string; section: string | null; addedByArchitect: boolean; ruleSetVersion: string | null }
-type Data = { profile: { version: number; parameters: Params; ruleSetVersion: string | null; createdAt: string } | null; register: { id: string; name: string; templateVersion: string | null; updatedAt: string } | null; grouped: Record<string, Item[]>; added: Item[]; disciplineLabels: Record<string, { en: string; et: string }>; municipal: Item[]; counts: { generated: number; added: number; municipal: number; stale: number }; currentRuleSetVersion: string | null; outdated: boolean; noRuleSetFor?: string | null }
+type Data = { profile: { version: number; parameters: Params; ruleSetVersion: string | null; createdAt: string } | null; register: { id: string; name: string; templateVersion: string | null; updatedAt: string } | null; grouped: Record<string, Item[]>; added: Item[]; disciplineLabels: Record<string, { en: string; et: string; es: string }>; municipal: Item[]; counts: { generated: number; added: number; municipal: number; stale: number }; currentRuleSetVersion: string | null; outdated: boolean; noRuleSetFor?: string | null }
 
 const DEFAULTS: Params = { jurisdiction: 'EE', buildingType: 'detached_house', workType: 'new_build', grossFloorArea: 160, height: 7, storeys: 2, heatedArea: 150, enclosedNetArea: 150, detailedPlanExists: false, urbanArea: false }
 
@@ -47,7 +52,7 @@ export default function RegulatoryPage() {
   const [form, setForm] = useState<Params>(DEFAULTS)
   const [diff, setDiff] = useState<{ added: string[]; removed: string[] } | null>(null)
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const [lang, setLang] = useState<'en' | 'et'>('en')
+  const [lang, setLang] = useState<'en' | 'et' | 'es'>('en')
   const [adding, setAdding] = useState(false)
   const [newItem, setNewItem] = useState({ requirement: '', section: 'other', citation: '' })
 
@@ -81,6 +86,8 @@ export default function RegulatoryPage() {
   })
   const isBlock = form.buildingType === 'apartment_block'
   const isGB = form.jurisdiction === 'GB'
+  const isEE = form.jurisdiction === 'EE'
+  const isES = form.jurisdiction === 'ES'
   const switchJurisdiction = (j: Params['jurisdiction']) => {
     // Limits read from the other country's documents no longer apply; area estimates start fresh
     setBounds({ maxHeightM: null, maxStoreys: null })
@@ -90,10 +97,12 @@ export default function RegulatoryPage() {
   const switchedForm = (f: Params, j: Params['jurisdiction']): Params => {
     if (f.jurisdiction === j) return f
     const next: Params = { ...f, jurisdiction: j }
-    for (const k of j === 'GB' ? EE_ONLY : GB_ONLY) delete next[k]
+    for (const k of [...(j === 'EE' ? [] : EE_ONLY), ...(j === 'GB' ? [] : GB_ONLY), ...(j === 'ES' ? [] : ES_ONLY)]) delete next[k]
+    delete next.heritage // listed, monument and BIC are different legal tests
     // Same key, different meaning: "temporary" is ≤ 2 years in Estonia, ≤ 5 in England; protected area differs too
     delete next.temporary; delete next.protectedArea
     if (j === 'GB') Object.assign(next, { ...GB_DEFAULTS, ...next })
+    if (j === 'ES') { Object.assign(next, { esUse: 'administrativo', ...next }); next.buildingType = next.esUse === 'vivienda' ? 'apartment_block' : 'non_residential' }
     if (j === 'EE') Object.assign(next, { heatedArea: Math.round(f.grossFloorArea * 0.9), enclosedNetArea: Math.round(f.grossFloorArea * 0.9), detailedPlanExists: false, urbanArea: false, ...next })
     return next
   }
@@ -135,10 +144,10 @@ export default function RegulatoryPage() {
 
   return (
     <div className="space-y-4">
-    {data?.noRuleSetFor && !data.profile && (
+    {isES && (
       <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-900">
-        <p className="font-medium">Coordin has no rule set for {data.noRuleSetFor} yet.</p>
-        <p className="mt-0.5">The questionnaire below covers Estonia and England only. For a project in {data.noRuleSetFor}, do not build a checklist from it: the requirements it lists come from another country’s law. Use Permits &amp; Planning and the delivery stages for now.</p>
+        <p className="font-medium">Spain: Building Code only, first version.</p>
+        <p className="mt-0.5">This checklist covers the Código Técnico: fire (DB-SI), accessibility (DB-SUA 9), energy (DB-HE), noise and radon. It does not yet cover who must sign the project, the health and safety study, construction waste, the energy certificate, or which licence route applies in Madrid. It has not been reviewed by a Spanish architect. Add anything missing with “Add missing item”.</p>
       </div>
     )}
     <div className="flex gap-6 items-start">
@@ -151,20 +160,21 @@ export default function RegulatoryPage() {
           onPending={setPendingRun}
           onEhrCode={setSuggestedEhr}
         />
-        <EhrLink projectId={projectId} suggestedCode={suggestedEhr} onApply={applyValues} />
+        {isEE && <EhrLink projectId={projectId} suggestedCode={suggestedEhr} onApply={applyValues} />}
         <div className="flex items-center gap-2 mb-1"><Scale className="w-4 h-4 text-accent-600" /><h2 className="text-[14px] font-semibold text-ink-900">Project parameters</h2></div>
         <p className="text-[11px] text-ink-400 mb-4">Answer what you know. The engine only uses deterministic rules — no AI judgement.</p>
 
-        <Field label="Jurisdiction"><Select value={form.jurisdiction} onChange={(v) => switchJurisdiction(v as Params['jurisdiction'])} options={[['EE', 'Estonia — Ehitusseadustik'], ['GB', 'England — planning, Building Regs, BSA, CDM'], ['PL', 'Poland — rule set coming', true]]} /></Field>
+        <Field label="Jurisdiction"><Select value={form.jurisdiction} onChange={(v) => switchJurisdiction(v as Params['jurisdiction'])} options={[['EE', 'Estonia — Ehitusseadustik'], ['GB', 'England — planning, Building Regs, BSA, CDM'], ['ES', 'Spain — Building Code (CTE) only'], ['PL', 'Poland — rule set coming', true]]} /></Field>
         {isGB && <p className="text-[10px] text-ink-400 -mt-1 mb-2">England only. Wales, Scotland and Northern Ireland have their own rules and are not covered yet.</p>}
-        <Field label="Building type"><Select value={form.buildingType} onChange={(v) => set('buildingType', v as Params['buildingType'])} options={[['detached_house', 'Detached house'], ['semi_detached', 'Semi-detached'], ['terraced', 'Terraced'], ['apartment_block', 'Apartment block'], ['non_residential', 'Non-residential'], ['other', 'Other']]} /></Field>
+        {isES && <Field label="Use (as the Building Code names it)"><Select value={form.esUse ?? 'administrativo'} onChange={(v) => setForm((f) => ({ ...f, esUse: v as Params['esUse'], buildingType: v === 'vivienda' ? 'apartment_block' : 'non_residential' }))} options={ES_USES} /></Field>}
+        {!isES && <Field label="Building type"><Select value={form.buildingType} onChange={(v) => set('buildingType', v as Params['buildingType'])} options={[['detached_house', 'Detached house'], ['semi_detached', 'Semi-detached'], ['terraced', 'Terraced'], ['apartment_block', 'Apartment block'], ['non_residential', 'Non-residential'], ['other', 'Other']]} /></Field>}
         <Field label="Work"><Select value={form.workType} onChange={(v) => set('workType', v as Params['workType'])} options={[['new_build', 'New build'], ['extension', 'Extension'], ['reconstruction', 'Reconstruction'], ['change_of_use', 'Change of use'], ['demolition', 'Demolition']]} /></Field>
         <div className="grid grid-cols-3 gap-2">
           <Field label="Gross m²"><Num value={form.grossFloorArea} onChange={(v) => set('grossFloorArea', v)} /></Field>
           <Field label="Height m" hint={bounds.maxHeightM != null ? `≤ ${bounds.maxHeightM} per ${isGB ? "conditions" : "PT"}` : undefined}><Num value={form.height} onChange={(v) => set('height', v)} step={0.1} invalid={bounds.maxHeightM != null && form.height > bounds.maxHeightM} /></Field>
           <Field label="Storeys" hint={bounds.maxStoreys != null ? `≤ ${bounds.maxStoreys} per ${isGB ? "conditions" : "PT"}` : undefined}><Num value={form.storeys} onChange={(v) => set('storeys', v)} invalid={bounds.maxStoreys != null && form.storeys > bounds.maxStoreys} /></Field>
         </div>
-        {!isGB && <div className="grid grid-cols-2 gap-2">
+        {isEE && <div className="grid grid-cols-2 gap-2">
           <Field label="Heated m²" hint={areaEdited.heated ? undefined : '≈ 90% of gross'}><Num value={form.heatedArea ?? 0} onChange={(v) => { setAreaEdited((a) => ({ ...a, heated: true })); set('heatedArea', v) }} /></Field>
           <Field label="Enclosed net m²" hint={areaEdited.enclosed ? undefined : '≈ 90% of gross'}><Num value={form.enclosedNetArea ?? 0} onChange={(v) => { setAreaEdited((a) => ({ ...a, enclosed: true })); set('enclosedNetArea', v) }} /></Field>
         </div>}
@@ -182,7 +192,7 @@ export default function RegulatoryPage() {
         </div>}
         {!isBlock && <Field label="Parking spaces"><Num value={form.parkingSpaces ?? 0} onChange={(v) => set('parkingSpaces', v)} /></Field>}
 
-        {!isGB && <div className="mt-3 space-y-1.5">
+        {isEE && <div className="mt-3 space-y-1.5">
           <Toggle label="Detailed plan (detailplaneering) in force" value={!!form.detailedPlanExists} onChange={(v) => set('detailedPlanExists', v)} />
           {form.detailedPlanExists && <Field label="Plan age (years)"><Num value={form.detailedPlanAgeYears ?? 0} onChange={(v) => set('detailedPlanAgeYears', v)} /></Field>}
           <Toggle label="Urban area (municipal water/sewage)" value={!!form.urbanArea} onChange={(v) => set('urbanArea', v)} />
@@ -194,6 +204,23 @@ export default function RegulatoryPage() {
           <Toggle label="Seasonal use only (< 4 months/yr)" value={!!form.seasonalUseOnly} onChange={(v) => set('seasonalUseOnly', v)} />
           <Toggle label="Temporary (≤ 2 years)" value={!!form.temporary} onChange={(v) => set('temporary', v)} />
         </div>}
+        {isES && <>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Evacuation height (m)" hint="blank: building height is used"><OptNum value={form.evacuationHeight} onChange={(v) => set('evacuationHeight', v)} step={0.1} /></Field>
+            <Field label="Occupancy (persons)" hint="per DB-SI table 2.1"><OptNum value={form.occupancy} onChange={(v) => set('occupancy', v === undefined ? undefined : Math.round(v))} /></Field>
+          </div>
+          <Field label="Useful m² on floors with no accessible entrance" hint="blank if not known"><OptNum value={form.upperUsefulArea} onChange={(v) => set('upperUsefulArea', v)} /></Field>
+          {form.esUse === 'residencial_publico' && <Field label="Rooms (alojamientos)"><OptNum value={form.hotelRooms} onChange={(v) => set('hotelRooms', v === undefined ? undefined : Math.round(v))} /></Field>}
+          {form.esUse === 'comercial' && <Field label="Public sales area (m²)" hint="blank: built area is used"><OptNum value={form.salesArea} onChange={(v) => set('salesArea', v)} /></Field>}
+          <Field label="Hot water demand (l/day)" hint="blank if not known"><OptNum value={form.dhwLitresPerDay} onChange={(v) => set('dhwLitresPerDay', v)} /></Field>
+          <Field label="Radon zone (DB-HS 6, Apéndice B)"><Select value={form.esRadonZone ?? ''} onChange={(v) => set('esRadonZone', (v || undefined) as Params['esRadonZone'])} options={[['', 'Not checked'], ['none', 'Not listed (Madrid city)'], ['I', 'Zone I'], ['II', 'Zone II']]} /></Field>
+          <div className="mt-3 space-y-1.5">
+            {form.workType === 'reconstruction' && <Toggle label="Full renovation (reforma integral)" value={!!form.fullRenovation} onChange={(v) => set('fullRenovation', v)} />}
+            {form.workType === 'reconstruction' && <Toggle label="Over 25% of the envelope renewed with the heating or cooling plant" value={!!form.envelopeOver25} onChange={(v) => set('envelopeOver25', v)} />}
+            <Toggle label="Protected building (BIC or catalogued)" value={!!form.heritage} onChange={(v) => set('heritage', v)} />
+            <Toggle label="Temporary (≤ 2 years)" value={!!form.temporary} onChange={(v) => set('temporary', v)} />
+          </div>
+        </>}
         {isGB && <>
           <Section label="Site and designations" />
           <div className="space-y-1.5">
@@ -265,7 +292,7 @@ export default function RegulatoryPage() {
                 <p className="text-[11px] text-ink-400">{data.counts.generated} obligations from the rule set · {data.counts.added} added by the practice{diff && (diff.added.length || diff.removed.length) ? ` · since last run: +${diff.added.length} / −${diff.removed.length}` : ''}</p>
               </div>
               <div className="flex items-center gap-2">
-                {data.register.templateVersion?.startsWith('EE') && <button onClick={() => setLang(lang === 'en' ? 'et' : 'en')} title="Titles in Estonian; rationale stays in English for now" className="text-[11px] px-2 py-1 rounded-md border border-surface-300 text-ink-500 hover:text-ink-900">{lang === 'en' ? 'ET' : 'EN'}</button>}
+                {(data.register.templateVersion?.startsWith('EE') || data.register.templateVersion?.startsWith('ES')) && <button onClick={() => setLang(lang === 'en' ? (data.register?.templateVersion?.startsWith('ES') ? 'es' : 'et') : 'en')} title="Titles in the local language; rationale stays in English for now" className="text-[11px] px-2 py-1 rounded-md border border-surface-300 text-ink-500 hover:text-ink-900">{lang === 'en' ? (data.register.templateVersion?.startsWith('ES') ? 'ES' : 'ET') : 'EN'}</button>}
                 <button onClick={() => setAdding(true)} className="flex items-center gap-1 text-[12px] px-3 py-1.5 rounded-md border border-surface-300 text-ink-700 hover:border-accent-400"><Plus className="w-3.5 h-3.5" />Add missing item</button>
               </div>
             </div>
@@ -322,8 +349,8 @@ export default function RegulatoryPage() {
   )
 }
 
-function Row({ item, lang, isNew }: { item: Item; lang: 'en' | 'et'; isNew?: boolean }) {
-  const title = lang === 'et' && item.titleLocal ? item.titleLocal : item.requirement
+function Row({ item, lang, isNew }: { item: Item; lang: 'en' | 'et' | 'es'; isNew?: boolean }) {
+  const title = lang !== 'en' && item.titleLocal ? item.titleLocal : item.requirement
   const conf = item.confidence
   const stale = conf === 'stale'
   return (

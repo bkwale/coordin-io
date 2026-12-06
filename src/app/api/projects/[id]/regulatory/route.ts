@@ -40,7 +40,7 @@ export const GET = withProjectAccess(async (_request: NextRequest, { projectId }
     disciplineLabels: DISCIPLINE_LABELS,
     counts: { generated: generated.length, added: added.length, municipal: municipal.length, stale: generated.filter((i) => i.confidence === 'stale').length },
     currentRuleSetVersion,
-    // A country Coordin knows but has no rule set for (Spain today): the page says so instead of opening another country's questionnaire unannounced
+    // A country Coordin knows but has no rule set for (none today, now Spain has its Building Code set): the page says so instead of opening another country's questionnaire unannounced
     noRuleSetFor: (() => { const c = countryCode(proj?.jurisdiction) ?? countryCode(proj?.siteCountry) ?? orgCountry(proj?.organisation); return c && c !== 'NG' && !COUNTRIES[c].jurisdiction ? COUNTRIES[c].name : null })(),
     defaultJurisdiction: defaultJurisdiction({ projectJurisdiction: proj?.jurisdiction, siteCountry: proj?.siteCountry, orgCountry: orgCountry(proj?.organisation) }),
     outdated: !!(register?.templateVersion && currentRuleSetVersion && register.templateVersion !== currentRuleSetVersion),
