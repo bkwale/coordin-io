@@ -8,7 +8,8 @@ describe('region', () => {
     expect(countryCode('England')).toBe('GB')
     expect(countryCode('United Kingdom')).toBe('GB')
     expect(countryCode('Nigeria')).toBe('NG')
-    expect(countryCode('Spain')).toBeNull()
+    expect(countryCode('Spain')).toBe('ES')
+    expect(countryCode('Portugal')).toBeNull()
     expect(countryCode(null)).toBeNull()
   })
   it('works out the firm country: settings, sandbox, head office, then currency', () => {
