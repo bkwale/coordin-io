@@ -10,6 +10,7 @@ import type { Framework, FrameworkStageTemplate, FrameworkItemTemplate, GateDeci
 export const FRAMEWORK_LABELS: Record<Framework, string> = {
   RIBA: 'RIBA Plan of Work',
   EVS: 'Estonian design stages (EVS 932)',
+  ES: 'Spanish project phases (proyecto básico / de ejecución)',
   CWA: 'CWA Project Delivery Framework (G0–G10)',
   CUSTOM: 'Custom project stages',
 }
@@ -63,7 +64,23 @@ export const EVS_STAGES: FrameworkStageTemplate[] = [
   { code: 'E6', name: 'Kasutusluba — occupancy and handover', items: [X('Occupancy permit (kasutusluba) application submitted in EHR'), D('Use and maintenance manual (kasutus- ja hoolduskava)'), X('Handover to the client')] },
 ]
 
-export const TEMPLATE_VERSIONS: Record<Framework, string> = { RIBA: 'RIBA-2020', EVS: 'EVS-932-2017', CWA: CWA_TEMPLATE_VERSION, CUSTOM: 'custom' }
+/**
+ * Spanish project phases as architects' practices use them, with the steps the law hangs on each:
+ * the proyecto básico is enough to apply for the municipal works licence but not to start building; works start on a
+ * proyecto de ejecución (CTE Part I, Annex I); at the end come the certificado final de obra, the acta de recepción and
+ * the Libro del Edificio (LOE arts. 6 and 7). Which licence route applies (licence or sworn declaration) depends on the
+ * region and the town, so those steps are worded neutrally. Not yet reviewed by a Spanish architect.
+ */
+export const ES_STAGES: FrameworkStageTemplate[] = [
+  { code: 'ES1', name: 'Estudios previos — preliminary studies', items: [X('Brief (programa de necesidades) agreed with the client'), D('Planning information for the plot obtained (información / cédula urbanística)'), D('Topographic survey and geotechnical study commissioned'), X('Feasibility confirmed with the client')] },
+  { code: 'ES2', name: 'Anteproyecto — outline design', items: [D('Plans, sections and massing'), D('Outline cost estimate'), X('Client approval of the outline design')] },
+  { code: 'ES3', name: 'Proyecto básico — basic design (licence application)', items: [D('Memoria, drawings and budget by chapters'), D('Statement of compliance with the Technical Building Code (CTE) at basic-design level'), X('Planning rules for the plot checked against the design'), X('Works licence applied for, or sworn declaration filed, at the town hall')] },
+  { code: 'ES4', name: 'Proyecto de ejecución — detailed design (before works start)', items: [X('Structure and building services designs coordinated'), D('Full CTE compliance justification'), D('Health and safety study (estudio de seguridad y salud)'), D('Construction waste management study (estudio de gestión de residuos)'), D('Quality control plan, bill of quantities and specifications (pliego de condiciones)'), X('Project endorsed by the professional college (visado) where required'), X('Licence granted, or declaration effective, before works start')] },
+  { code: 'ES5', name: 'Dirección de obra — construction', items: [X('Site management team appointed: director de obra, director de ejecución, health and safety coordinator'), X('Setting-out record signed (acta de replanteo)'), D('Orders book (libro de órdenes) and incidents book (libro de incidencias) kept'), D('Site visits and payment certificates recorded'), D('Changes to the project documented')] },
+  { code: 'ES6', name: 'Final de obra — completion and handover', items: [X('Final works certificate signed (certificado final de obra)'), D('As-built documentation and Libro del Edificio'), X('Handover record signed with the client (acta de recepción)'), X('First occupation or operating licence obtained, or declaration filed')] },
+]
+
+export const TEMPLATE_VERSIONS: Record<Framework, string> = { RIBA: 'RIBA-2020', EVS: 'EVS-932-2017', ES: 'ES-LOE-CTE-1', CWA: CWA_TEMPLATE_VERSION, CUSTOM: 'custom' }
 
 export type BuiltStage = FrameworkStageTemplate & { sortOrder: number }
 
@@ -77,7 +94,7 @@ export function buildStages(framework: Framework, opts: { accorOverlay?: boolean
       code: (s.code?.trim() || `S${i + 1}`).slice(0, 12), name: s.name.trim().slice(0, 120), items: [], sortOrder: i,
     }))
   }
-  const base = framework === 'CWA' ? CWA_GATES : framework === 'EVS' ? EVS_STAGES : RIBA_STAGES
+  const base = framework === 'CWA' ? CWA_GATES : framework === 'EVS' ? EVS_STAGES : framework === 'ES' ? ES_STAGES : RIBA_STAGES
   return base.map((s, i) => ({
     ...s,
     sortOrder: i,

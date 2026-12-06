@@ -174,6 +174,7 @@ function AdminOrganisationsPage() {
                 >
                   <option value="EE">Estonia</option>
                   <option value="GB">United Kingdom</option>
+                  <option value="ES">Spain</option>
                   <option value="NG">Nigeria</option>
                 </select>
               </div>

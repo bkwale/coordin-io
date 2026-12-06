@@ -7,7 +7,7 @@ import { ValidationError } from '@/lib/errors'
 import { getRuleSet, groupByDiscipline, DISCIPLINE_LABELS } from '@/lib/rules'
 import { applyProjectParameters, APPLY_TX_OPTIONS } from '@/lib/rules/apply'
 import { ProjectParametersSchema } from '@/lib/rules/schema'
-import { defaultJurisdiction, orgCountry } from '@/lib/region'
+import { defaultJurisdiction, orgCountry, countryCode, COUNTRIES } from '@/lib/region'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,6 +40,8 @@ export const GET = withProjectAccess(async (_request: NextRequest, { projectId }
     disciplineLabels: DISCIPLINE_LABELS,
     counts: { generated: generated.length, added: added.length, municipal: municipal.length, stale: generated.filter((i) => i.confidence === 'stale').length },
     currentRuleSetVersion,
+    // A country Coordin knows but has no rule set for (Spain today): the page says so instead of opening another country's questionnaire unannounced
+    noRuleSetFor: (() => { const c = countryCode(proj?.jurisdiction) ?? countryCode(proj?.siteCountry) ?? orgCountry(proj?.organisation); return c && c !== 'NG' && !COUNTRIES[c].jurisdiction ? COUNTRIES[c].name : null })(),
     defaultJurisdiction: defaultJurisdiction({ projectJurisdiction: proj?.jurisdiction, siteCountry: proj?.siteCountry, orgCountry: orgCountry(proj?.organisation) }),
     outdated: !!(register?.templateVersion && currentRuleSetVersion && register.templateVersion !== currentRuleSetVersion),
   })

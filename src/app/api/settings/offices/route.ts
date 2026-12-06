@@ -50,7 +50,7 @@ export const POST = withAuth(async (request: NextRequest, { profile }) => {
     let firm: string | null = null
     try { firm = (await firmDefaults(profile.organisationId)).country } catch { /* unknown */ }
     if (firm === 'NG') country = 'NG'
-    else if (firm === 'EE' || firm === 'GB') country = COUNTRIES[firm].name
+    else if (firm === 'EE' || firm === 'GB' || firm === 'ES') country = COUNTRIES[firm].name
     else throw new ValidationError("Choose the office's country")
   }
   const isHeadOffice = body.isHeadOffice === true

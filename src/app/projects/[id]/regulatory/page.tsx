@@ -31,7 +31,7 @@ const EE_ONLY: (keyof Params)[] = ['detailedPlanExists', 'detailedPlanAgeYears',
 const GB_ONLY: (keyof Params)[] = ['conservationArea', 'article4', 'extensionDepth', 'extensionHeight', 'extensionStoreys', 'floodZone', 'siteAreaHa', 'priorityHabitat', 'domesticClient', 'contractors', 'constructionDays', 'peakWorkers', 'boundaryWork', 'cilChargingArea', 'radonAffectedArea']
 const GB_DEFAULTS: Partial<Params> = { contractors: 1 }
 type Item = { id: string; ruleId: string | null; requirement: string; titleLocal: string | null; citation: string | null; source: string | null; because: string | null; confidence: string | null; comments: string | null; status: string; section: string | null; addedByArchitect: boolean; ruleSetVersion: string | null }
-type Data = { profile: { version: number; parameters: Params; ruleSetVersion: string | null; createdAt: string } | null; register: { id: string; name: string; templateVersion: string | null; updatedAt: string } | null; grouped: Record<string, Item[]>; added: Item[]; disciplineLabels: Record<string, { en: string; et: string }>; municipal: Item[]; counts: { generated: number; added: number; municipal: number; stale: number }; currentRuleSetVersion: string | null; outdated: boolean }
+type Data = { profile: { version: number; parameters: Params; ruleSetVersion: string | null; createdAt: string } | null; register: { id: string; name: string; templateVersion: string | null; updatedAt: string } | null; grouped: Record<string, Item[]>; added: Item[]; disciplineLabels: Record<string, { en: string; et: string }>; municipal: Item[]; counts: { generated: number; added: number; municipal: number; stale: number }; currentRuleSetVersion: string | null; outdated: boolean; noRuleSetFor?: string | null }
 
 const DEFAULTS: Params = { jurisdiction: 'EE', buildingType: 'detached_house', workType: 'new_build', grossFloorArea: 160, height: 7, storeys: 2, heatedArea: 150, enclosedNetArea: 150, detailedPlanExists: false, urbanArea: false }
 
@@ -134,6 +134,13 @@ export default function RegulatoryPage() {
   const disciplines = useMemo(() => Object.keys(data?.grouped ?? {}), [data])
 
   return (
+    <div className="space-y-4">
+    {data?.noRuleSetFor && !data.profile && (
+      <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-900">
+        <p className="font-medium">Coordin has no rule set for {data.noRuleSetFor} yet.</p>
+        <p className="mt-0.5">The questionnaire below covers Estonia and England only. For a project in {data.noRuleSetFor}, do not build a checklist from it: the requirements it lists come from another country’s law. Use Permits &amp; Planning and the delivery stages for now.</p>
+      </div>
+    )}
     <div className="flex gap-6 items-start">
       {/* ── Questionnaire ─────────────────────────────────── */}
       <aside className="w-[340px] shrink-0 rounded-xl border border-surface-200 bg-white p-5 sticky top-4">
@@ -310,6 +317,7 @@ export default function RegulatoryPage() {
           </>
         )}
       </main>
+    </div>
     </div>
   )
 }

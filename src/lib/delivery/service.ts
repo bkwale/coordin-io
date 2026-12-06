@@ -9,7 +9,7 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors'
 import { buildStages, gateDecisionProblems, statusForDecision, TEMPLATE_VERSIONS, FRAMEWORK_LABELS, ITEM_KIND_LABELS, stageProgress } from './frameworks'
 import type { Framework, GateDecision, ItemKind } from './types'
 
-export const FRAMEWORKS: Framework[] = ['RIBA', 'EVS', 'CWA', 'CUSTOM']
+export const FRAMEWORKS: Framework[] = ['RIBA', 'EVS', 'ES', 'CWA', 'CUSTOM']
 const ITEM_STATUSES = ['OPEN', 'DONE', 'NOT_APPLICABLE'] as const
 const STAGE_MANUAL_STATUSES = ['NOT_STARTED', 'IN_PROGRESS'] as const
 const DECISIONS: GateDecision[] = ['PASS', 'CONDITIONAL_PASS', 'HOLD']
@@ -36,7 +36,7 @@ export async function applyFramework(opts: {
   projectId: string; organisationId: string; actorId: string
   framework: Framework; accorOverlay?: boolean; customStages?: { name: string; code?: string }[]
 }) {
-  if (!FRAMEWORKS.includes(opts.framework)) throw new ValidationError('framework must be RIBA, EVS, CWA or CUSTOM')
+  if (!FRAMEWORKS.includes(opts.framework)) throw new ValidationError('framework must be RIBA, EVS, ES, CWA or CUSTOM')
   let built
   try { built = buildStages(opts.framework, { accorOverlay: !!opts.accorOverlay, customStages: opts.customStages }) }
   catch (e) { throw new ValidationError(e instanceof Error ? e.message : 'Invalid stages') }

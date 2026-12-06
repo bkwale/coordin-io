@@ -1,5 +1,5 @@
 /**
- * Bank details by country. Estonia (and the rest of SEPA): IBAN + optional BIC. UK: sort code + 8-digit account.
+ * Bank details by country. Estonia, Spain (and the rest of SEPA): IBAN + optional BIC. UK: sort code + 8-digit account.
  * Nigeria: 10-digit NUBAN, checked with Paystack. Client-safe.
  */
 import { countryCode, COUNTRIES, type BankFormat, type CountryCode } from '@/lib/region'
@@ -17,6 +17,7 @@ export function normaliseIban(v: string): string | null {
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return null
   if (iban.startsWith('EE') && iban.length !== 20) return null
   if (iban.startsWith('GB') && iban.length !== 22) return null
+  if (iban.startsWith('ES') && iban.length !== 24) return null
   const rearranged = iban.slice(4) + iban.slice(0, 4)
   let rem = 0
   for (const ch of rearranged) {
@@ -43,9 +44,9 @@ export function validateBank(format: BankFormat, input: BankInput): { ok: true; 
   const acc = (input.accountNumber ?? '').trim()
   if (format === 'iban') {
     const iban = normaliseIban(acc)
-    if (!iban) return { ok: false, error: 'Enter a valid IBAN (Estonian IBANs start with EE and have 20 characters)' }
+    if (!iban) return { ok: false, error: 'Enter a valid IBAN, starting with the country letters (Estonian IBANs start with EE and have 20 characters, Spanish ones start with ES and have 24)' }
     const bic = input.bankCode ? normaliseBic(input.bankCode) : null
-    if (input.bankCode && !bic) return { ok: false, error: 'BIC/SWIFT should look like HABAEE2X' }
+    if (input.bankCode && !bic) return { ok: false, error: 'BIC/SWIFT has 8 or 11 characters, for example HABAEE2X or CAIXESBBXXX' }
     return { ok: true, accountNumber: iban, sortCode: null, bankCode: bic }
   }
   if (format === 'uk_sort_code') {

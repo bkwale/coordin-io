@@ -183,7 +183,7 @@ export default function SettingsPage() {
 
 // ── Offices Manager (inline CRUD) ─────────────────────────
 
-const OFFICE_COUNTRY_LIST = <datalist id="office-countries"><option value="Estonia" /><option value="United Kingdom" /><option value="Nigeria" /></datalist>
+const OFFICE_COUNTRY_LIST = <datalist id="office-countries"><option value="Estonia" /><option value="United Kingdom" /><option value="Spain" /><option value="Nigeria" /></datalist>
 
 function OfficesManager({ offices, onUpdate }: { offices: OfficeData[]; onUpdate: (offices: OfficeData[]) => void }) {
   const [editing, setEditing] = useState<string | null>(null)
@@ -482,6 +482,7 @@ function OrganisationSection() {
             <option value="">Not set</option>
             <option value="EE">Estonia</option>
             <option value="GB">United Kingdom</option>
+            <option value="ES">Spain</option>
             <option value="NG">Nigeria</option>
           </select>
           <p className="text-[11px] text-ink-400 mt-1">New projects open on this country’s regulations, VAT rate and design stages. Each project can still choose another country.</p>
@@ -1402,12 +1403,13 @@ function RegionalSection() {
       />
 
       <div className="space-y-6 mt-8">
-        <p className="text-[12px] text-ink-400">{country ? `Your practice’s country is ${({ EE: 'Estonia', GB: 'the United Kingdom', NG: 'Nigeria' } as Record<string, string>)[country] ?? country}. ` : 'No country is set for your practice yet. '}Change it under Organisation Profile — it sets the currency, VAT rate, leave rules and building rules for new work.</p>
+        <p className="text-[12px] text-ink-400">{country ? `Your practice’s country is ${({ EE: 'Estonia', GB: 'the United Kingdom', ES: 'Spain', NG: 'Nigeria' } as Record<string, string>)[country] ?? country}. ` : 'No country is set for your practice yet. '}Change it under Organisation Profile — it sets the currency, VAT rate, leave rules and building rules for new work.</p>
 
         <FieldGroup label="Timezone">
           <select className="settings-input" value={regional.timezone} onChange={(e) => update('timezone', e.target.value)}>
             <option value="Europe/London">Europe/London (GMT/BST)</option>
             <option value="Europe/Tallinn">Europe/Tallinn (EET/EEST)</option>
+            <option value="Europe/Madrid">Europe/Madrid (CET/CEST)</option>
             <option value="Europe/Berlin">Europe/Berlin (CET/CEST)</option>
             <option value="America/New_York">America/New_York (EST/EDT)</option>
             <option value="Africa/Lagos">Africa/Lagos (WAT)</option>
@@ -1428,6 +1430,7 @@ function RegionalSection() {
           <select className="settings-input" value={regional.numberFormat} onChange={(e) => update('numberFormat', e.target.value)}>
             <option value="en-GB">1,234.56 (UK/US)</option>
             <option value="et-EE">1 234,56 (Estonia)</option>
+            <option value="es-ES">1.234,56 (Spain)</option>
             <option value="de-DE">1.234,56 (EU)</option>
           </select>
         </FieldGroup>
@@ -3823,6 +3826,10 @@ function PublicHolidaysSection() {
   const [showCopyDialog, setShowCopyDialog] = useState(false)
   const [copyTargetOffice, setCopyTargetOffice] = useState('')
   const [copying, setCopying] = useState(false)
+  const [firmCountry, setFirmCountry] = useState<string | null>(null)
+  const [loadingSet, setLoadingSet] = useState(false)
+  const [setNote, setSetNote] = useState<string | null>(null)
+  useEffect(() => { fetch('/api/org/region', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => setFirmCountry(d?.data?.country ?? null)).catch(() => {}) }, [])
 
   const fetchHolidays = useCallback(async () => {
     setLoading(true)
@@ -3851,6 +3858,18 @@ function PublicHolidaysSection() {
   }, [year, officeFilter, typeFilter])
 
   useEffect(() => { fetchHolidays() }, [fetchHolidays])
+
+  async function loadMadrid2027() {
+    setLoadingSet(true); setSetNote(null); setError(null)
+    try {
+      const res = await fetch('/api/public-holidays/load-country', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ set: 'ES-MD-2027' }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error?.message || (typeof d.error === 'string' ? d.error : '') || 'Could not add the calendar')
+      setSetNote(d.data.added === 0 ? 'All 14 dates were already in your list.' : `Added ${d.data.added} date${d.data.added === 1 ? '' : 's'}${d.data.skipped ? `; ${d.data.skipped} were already there` : ''}.`)
+      setYear(2027)
+      await fetchHolidays()
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not add the calendar') } finally { setLoadingSet(false) }
+  }
 
   function resetForm() {
     setForm({ name: '', date: '', country: 'GB', isRecurring: false, officeId: '', type: 'PUBLIC_HOLIDAY' })
@@ -3983,6 +4002,15 @@ function PublicHolidaysSection() {
             Manage public holidays, blackout dates, and company closures. These affect team calendars and working-day calculations.
           </p>
         </div>
+        {firmCountry === 'ES' && (
+          <div className="w-full rounded-lg border border-surface-200 bg-surface-50 px-4 py-3 text-[12px] text-ink-600">
+            <p><b className="text-ink-800">Madrid 2027.</b> Add the official 2027 calendar for the Community of Madrid (12 dates) with Madrid city’s two local days, San Isidro and La Almudena. If your office is in another region or town, add your dates by hand instead: each region and town sets its own.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button type="button" onClick={loadMadrid2027} disabled={loadingSet} className="px-3 py-1.5 rounded-md border border-ink-200 bg-white text-[12px] font-medium text-ink-800 hover:bg-surface-100 disabled:opacity-50">{loadingSet ? 'Adding…' : 'Add Madrid’s 2027 holidays'}</button>
+              {setNote && <span role="status" className="text-emerald-700">{setNote}</span>}
+            </div>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <select
             value={year}

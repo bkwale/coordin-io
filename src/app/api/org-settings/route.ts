@@ -45,11 +45,11 @@ interface OrgSettings {
 }
 
 const VALID_TIMEZONES = [
-  'Europe/London', 'Europe/Tallinn', 'Europe/Berlin', 'America/New_York', 'Africa/Lagos', 'Asia/Dubai',
+  'Europe/London', 'Europe/Tallinn', 'Europe/Madrid', 'Europe/Berlin', 'America/New_York', 'Africa/Lagos', 'Asia/Dubai',
 ]
 
 const VALID_DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'D MMM YYYY']
-const VALID_NUMBER_FORMATS = ['en-GB', 'et-EE', 'de-DE']
+const VALID_NUMBER_FORMATS = ['en-GB', 'et-EE', 'de-DE', 'es-ES']
 const VALID_WEEK_STARTS = ['monday', 'sunday']
 const VALID_LANGUAGES = ['en']
 
@@ -70,7 +70,7 @@ const DEFAULTS: OrgSettings = {
 
 /** Until a firm saves its own, time zone and number format follow its country. */
 function mergeDefaults(stored: OrgSettings, country: CountryCode | null = null): OrgSettings {
-  const byCountry: RegionalSettings = country && country !== 'NG' ? { timezone: COUNTRIES[country].timezone, numberFormat: country === 'EE' ? 'et-EE' : 'en-GB' } : {}
+  const byCountry: RegionalSettings = country && country !== 'NG' ? { timezone: COUNTRIES[country].timezone, numberFormat: country === 'EE' ? 'et-EE' : country === 'ES' ? 'es-ES' : 'en-GB' } : {}
   return {
     country: country ?? undefined,
     regional: { ...DEFAULTS.regional, ...byCountry, ...stored.regional },
@@ -108,7 +108,7 @@ export const PATCH = withAuth(async (request: NextRequest, { profile }) => {
   }
 
   if (incoming.country !== undefined && !(COUNTRY_OPTIONS as string[]).includes(incoming.country)) {
-    throw new ValidationError('Country must be Estonia, United Kingdom or Nigeria')
+    throw new ValidationError('Country must be Estonia, United Kingdom, Spain or Nigeria')
   }
 
   // Validate regional settings if provided

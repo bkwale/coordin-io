@@ -45,7 +45,7 @@ export default function DeliveryPage() {
     // Start on the framework for the project's country: Estonian stages in Estonia, RIBA in the UK, CWA's guide for CWA
     const d = json.data as Delivery
     // CWA (Nigerian firm) always starts on its own guide, wherever the project is
-    const preferred = d.firmCountry === 'NG' || d.firmCountry == null ? 'CWA' : (d.country ?? d.firmCountry) === 'EE' ? 'EVS' : 'RIBA'
+    const preferred = d.firmCountry === 'NG' || d.firmCountry == null ? 'CWA' : (d.country ?? d.firmCountry) === 'EE' ? 'EVS' : (d.country ?? d.firmCountry) === 'ES' ? 'ES' : 'RIBA'
     setSetup((s) => ({ ...s, framework: preferred, accorOverlay: preferred === 'CWA' && (d.projectType === 'HOTEL' || d.projectType === 'RESORT') }))
   }, [projectId, toast])
   useEffect(() => {
@@ -82,7 +82,7 @@ export default function DeliveryPage() {
           <p className="text-[13px] text-ink-500 mt-1">Choose how this project's stages and gates are managed. Each stage gets its deliverables, responsibilities and approvals.</p>
         </div>
         <div className="grid gap-2">
-          {((data.firmCountry === 'NG' || data.firmCountry == null) ? (['CWA', 'RIBA', 'EVS', 'CUSTOM'] as const) : (data.country ?? data.firmCountry) === 'EE' ? (['EVS', 'RIBA', 'CUSTOM'] as const) : (['RIBA', 'EVS', 'CUSTOM'] as const)).map((f) => (
+          {((data.firmCountry === 'NG' || data.firmCountry == null) ? (['CWA', 'RIBA', 'EVS', 'ES', 'CUSTOM'] as const) : (data.country ?? data.firmCountry) === 'EE' ? (['EVS', 'RIBA', 'ES', 'CUSTOM'] as const) : (data.country ?? data.firmCountry) === 'ES' ? (['ES', 'RIBA', 'EVS', 'CUSTOM'] as const) : (['RIBA', 'EVS', 'ES', 'CUSTOM'] as const)).map((f) => (
             <label key={f} className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer ${setup.framework === f ? 'border-ink-900 bg-ink-25' : 'border-ink-200 bg-white'}`}>
               <input type="radio" className="mt-1" checked={setup.framework === f} onChange={() => setSetup({ ...setup, framework: f })} />
               <div>
@@ -91,6 +91,7 @@ export default function DeliveryPage() {
                   {f === 'CWA' && 'G0 Brief & Feasibility → G10 Handover. Drawings, reports, exit criteria and the six-step CWA approval chain from the Project Delivery Guide Rev A.'}
                   {f === 'RIBA' && 'Stages 0–7, Strategic Definition to Use, with core tasks per stage.'}
                   {f === 'EVS' && 'Eskiisprojekt → eelprojekt → põhiprojekt → tööprojekt, then construction and occupancy permit — with the building-register steps at each stage.'}
+                  {f === 'ES' && 'Estudios previos → anteproyecto → proyecto básico → proyecto de ejecución, then dirección de obra and final de obra — with the licence, visado and handover steps at each phase.'}
                   {f === 'CUSTOM' && 'Name your own stages; add deliverables as you go.'}
                 </div>
               </div>
