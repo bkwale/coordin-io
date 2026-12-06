@@ -1,7 +1,8 @@
 /**
- * Rules-engine fixtures for Spain — Building Code (CTE) only. Each fixture names the rule IDs that must appear
+ * Rules-engine fixtures for Spain — CTE, LOE, RD 1627/1997 and Madrid licensing. Each fixture names the rule IDs that must appear
  * and the ones that must not. Thresholds are the ones printed in the Documentos Básicos on codigotecnico.org
- * (DB-SI 4 March 2025, DB-SUA and DB-HE 14 June 2022). Not yet reviewed by a Spanish architect.
+ * (DB-SI 4 March 2025, DB-SUA and DB-HE 14 June 2022), the consolidated LOE and RD 1627/1997 from the BOE, and Madrid's
+ * Ordenanza 6/2022 (version of 22 October 2026). Not yet reviewed by a Spanish architect.
  *
  * Rule ID convention: ES.<DISCIPLINE>.<NAME>
  */
@@ -128,6 +129,57 @@ export const ES_FIXTURES: Fixture[] = [
   { name: 'radon zone I — barrier', params: office({ esRadonZone: 'I' }), expect: ['ES.HEALTH.RADON_ZONE_I'], absent: ['ES.HEALTH.RADON_ZONE_II'] },
   { name: 'radon zone II — barrier plus system', params: office({ esRadonZone: 'II' }), expect: ['ES.HEALTH.RADON_ZONE_II'], absent: ['ES.HEALTH.RADON_ZONE_I'] },
   { name: 'radon not checked — asks to check', params: office({ esRadonZone: undefined }), expect: ['ES.HEALTH.RADON_CHECK'] },
+
+  // ── LOE ─────────────────────────────────────────────────────────────────────
+  { name: 'LOE: office new build — project, architect signs, architect + technical architect direct', params: office(), expect: ['ES.DESIGN.PROJECT_REQUIRED', 'ES.DESIGN.ARCHITECT_SIGNS', 'ES.SUPERVISION.DIRECTOR_OBRA_ARCHITECT', 'ES.SUPERVISION.DIRECTOR_EJECUCION_AT', 'ES.SUPERVISION.RECEPTION', 'ES.SUPERVISION.BUILDING_BOOK', 'ES.SUPERVISION.LIABILITY_PERIODS'], absent: ['ES.DESIGN.DESIGNER_BY_COMPETENCE', 'ES.SUPERVISION.DIRECTORS_BY_COMPETENCE', 'ES.DESIGN.PROJECT_CHECK', 'ES.PERMIT.DECENNIAL_INSURANCE'] },
+  { name: 'LOE: retail new build — signed by competence', params: shop(), expect: ['ES.DESIGN.DESIGNER_BY_COMPETENCE', 'ES.SUPERVISION.DIRECTORS_BY_COMPETENCE'], absent: ['ES.DESIGN.ARCHITECT_SIGNS', 'ES.SUPERVISION.DIRECTOR_EJECUCION_AT'] },
+  { name: 'LOE: assembly — check whether cultural', params: venue(), expect: ['ES.DESIGN.ASSEMBLY_GROUP_CHECK', 'ES.SUPERVISION.DIRECTORS_BY_COMPETENCE'], absent: ['ES.DESIGN.ARCHITECT_SIGNS', 'ES.DESIGN.DESIGNER_BY_COMPETENCE'] },
+  { name: 'LOE: hotel and school are group a)', params: hotel(), expect: ['ES.DESIGN.ARCHITECT_SIGNS', 'ES.SUPERVISION.DIRECTOR_EJECUCION_AT'] },
+  { name: 'LOE: flats — ten-year insurance', params: flats(), expect: ['ES.PERMIT.DECENNIAL_INSURANCE', 'ES.DESIGN.ARCHITECT_SIGNS'] },
+  { name: 'LOE: change of use — project required', params: shop({ workType: 'change_of_use' }), expect: ['ES.DESIGN.PROJECT_REQUIRED'] },
+  { name: 'LOE: extension — project required', params: office({ workType: 'extension' }), expect: ['ES.DESIGN.PROJECT_REQUIRED'] },
+  { name: 'LOE: reform, effect unknown — asks', params: office({ workType: 'reconstruction' }), expect: ['ES.DESIGN.PROJECT_CHECK'], absent: ['ES.DESIGN.PROJECT_REQUIRED', 'ES.DESIGN.ARCHITECT_SIGNS', 'ES.SUPERVISION.RECEPTION'] },
+  { name: 'LOE: reform that changes the facade — project', params: office({ workType: 'reconstruction', alterConfiguration: true }), expect: ['ES.DESIGN.PROJECT_REQUIRED', 'ES.DESIGN.ARCHITECT_SIGNS'], absent: ['ES.DESIGN.PROJECT_CHECK'] },
+  { name: 'LOE: interior reform, no change to exterior or structure — no project', params: office({ workType: 'reconstruction', alterConfiguration: false }), expect: [], absent: ['ES.DESIGN.PROJECT_REQUIRED', 'ES.DESIGN.PROJECT_CHECK'] },
+  { name: 'LOE: full renovation — project', params: office({ workType: 'reconstruction', fullRenovation: true }), expect: ['ES.DESIGN.PROJECT_REQUIRED'] },
+  { name: 'LOE: protected building reform — project', params: office({ workType: 'reconstruction', heritage: true }), expect: ['ES.DESIGN.PROJECT_REQUIRED'] },
+  { name: 'LOE: demolition — no project items', params: office({ workType: 'demolition' }), expect: [], absent: ['ES.DESIGN.PROJECT_REQUIRED', 'ES.DESIGN.PROJECT_CHECK', 'ES.SUPERVISION.RECEPTION'] },
+
+  // ── RD 1627/1997 ────────────────────────────────────────────────────────────
+  { name: 'safety: nothing entered — asks for budget, workers and contractors', params: office(), expect: ['ES.SAFETY.STUDY_CHECK', 'ES.SAFETY.COORDINATOR_CHECK', 'ES.SAFETY.PLAN', 'ES.SAFETY.INCIDENT_BOOK', 'ES.SAFETY.OPENING_NOTICE'], absent: ['ES.SAFETY.STUDY_FULL', 'ES.SAFETY.STUDY_BASIC'] },
+  { name: 'safety: budget €450,759.08 exactly — full study', params: office({ esBudget: 450_759.08 }), expect: ['ES.SAFETY.STUDY_FULL'], absent: ['ES.SAFETY.STUDY_BASIC', 'ES.SAFETY.STUDY_CHECK'] },
+  { name: 'safety: budget €450,000, durations unknown — asks', params: office({ esBudget: 450_000 }), expect: ['ES.SAFETY.STUDY_CHECK'], absent: ['ES.SAFETY.STUDY_FULL', 'ES.SAFETY.STUDY_BASIC'] },
+  { name: 'safety: 31 days, 21 workers — full study', params: office({ esBudget: 100_000, constructionDays: 31, peakWorkers: 21 }), expect: ['ES.SAFETY.STUDY_FULL'] },
+  { name: 'safety: 30 days, 21 workers, 501 person-days — full study', params: office({ esBudget: 100_000, constructionDays: 30, peakWorkers: 21, personDays: 501 }), expect: ['ES.SAFETY.STUDY_FULL'] },
+  { name: 'safety: small job, all below — basic study', params: office({ esBudget: 100_000, constructionDays: 40, peakWorkers: 6, personDays: 200 }), expect: ['ES.SAFETY.STUDY_BASIC'], absent: ['ES.SAFETY.STUDY_FULL', 'ES.SAFETY.STUDY_CHECK'] },
+  { name: 'safety: person-days worked out from 20 days × 10 workers — basic study', params: office({ esBudget: 50_000, constructionDays: 20, peakWorkers: 10 }), expect: ['ES.SAFETY.STUDY_BASIC'] },
+  { name: 'safety: 60 days × 15 workers, person-days unknown — asks', params: office({ esBudget: 50_000, constructionDays: 60, peakWorkers: 15 }), expect: ['ES.SAFETY.STUDY_CHECK'] },
+  { name: 'safety: two designers — design-stage coordinator', params: office({ designers: 2 }), expect: ['ES.SAFETY.COORDINATOR_DESIGN'] },
+  { name: 'safety: one designer — no design-stage coordinator', params: office({ designers: 1 }), expect: [], absent: ['ES.SAFETY.COORDINATOR_DESIGN'] },
+  { name: 'safety: three contractors — site coordinator', params: office({ contractors: 3 }), expect: ['ES.SAFETY.COORDINATOR_EXECUTION'], absent: ['ES.SAFETY.COORDINATOR_CHECK'] },
+  { name: 'safety: one contractor — no site coordinator', params: office({ contractors: 1 }), expect: [], absent: ['ES.SAFETY.COORDINATOR_EXECUTION', 'ES.SAFETY.COORDINATOR_CHECK'] },
+  { name: 'safety: demolition is still a construction site', params: office({ workType: 'demolition', contractors: 2 }), expect: ['ES.SAFETY.PLAN', 'ES.SAFETY.OPENING_NOTICE', 'ES.SAFETY.COORDINATOR_EXECUTION'] },
+
+  // ── Madrid — Ordenanza 6/2022 ───────────────────────────────────────────────
+  { name: 'Madrid not stated — licensing flagged as not covered', params: office(), expect: ['ES.PERMIT.LICENSING_NOT_COVERED'], absent: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_DECLARATION', 'ES.PERMIT.MADRID_WASTE_GUARANTEE'] },
+  { name: 'Madrid office new build — licence, 3 months, validity, licencia básica, early site works, guarantees', params: office({ esMadrid: true }), expect: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_DECISION_3_MONTHS', 'ES.PERMIT.MADRID_LICENCE_VALIDITY', 'ES.PERMIT.MADRID_BASIC_LICENCE', 'ES.PERMIT.MADRID_EARLY_SITEWORKS', 'ES.PERMIT.MADRID_START_NOTICE', 'ES.PERMIT.MADRID_WASTE_GUARANTEE', 'ES.PERMIT.MADRID_PUBLIC_REALM_GUARANTEE', 'ES.PERMIT.MADRID_FIRST_OCCUPATION_DECLARATION'], absent: ['ES.PERMIT.MADRID_DECLARATION', 'ES.PERMIT.LICENSING_NOT_COVERED', 'ES.PERMIT.MADRID_FIRST_OCCUPATION_LICENCE', 'ES.PERMIT.MADRID_RETAIL_CHECK'] },
+  { name: 'Madrid interior reform — declaración responsable', params: office({ esMadrid: true, workType: 'reconstruction', alterConfiguration: false }), expect: ['ES.PERMIT.MADRID_DECLARATION', 'ES.PERMIT.MADRID_DECLARATION_VALIDITY', 'ES.PERMIT.MADRID_WASTE_GUARANTEE'], absent: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_PUBLIC_REALM_GUARANTEE', 'ES.PERMIT.MADRID_BASIC_LICENCE'] },
+  { name: 'Madrid reform, effect unknown — asks', params: office({ esMadrid: true, workType: 'reconstruction' }), expect: ['ES.PERMIT.MADRID_ROUTE_CHECK'], absent: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_DECLARATION'] },
+  { name: 'Madrid full renovation — licence and licencia básica option', params: office({ esMadrid: true, workType: 'reconstruction', fullRenovation: true }), expect: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_BASIC_LICENCE'], absent: ['ES.PERMIT.MADRID_EARLY_SITEWORKS'] },
+  { name: 'Madrid demolition — declaration, plus waste guarantee', params: office({ esMadrid: true, workType: 'demolition' }), expect: ['ES.PERMIT.MADRID_DECLARATION', 'ES.PERMIT.MADRID_WASTE_GUARANTEE'], absent: ['ES.PERMIT.MADRID_LICENCE'] },
+  { name: 'Madrid demolition of a protected building — licence', params: office({ esMadrid: true, workType: 'demolition', heritage: true }), expect: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_PUBLIC_REALM_GUARANTEE'] },
+  { name: 'Madrid new hotel — licence and first occupation licence', params: hotel({ esMadrid: true }), expect: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_FIRST_OCCUPATION_LICENCE'], absent: ['ES.PERMIT.MADRID_FIRST_OCCUPATION_DECLARATION'] },
+  { name: 'Madrid retail new build — flag the commerce law', params: shop({ esMadrid: true }), expect: ['ES.PERMIT.MADRID_LICENCE', 'ES.PERMIT.MADRID_RETAIL_CHECK'] },
+  { name: 'Madrid 7,000 m² car park — licence', params: base({ esUse: 'aparcamiento', esMadrid: true, workType: 'reconstruction', alterConfiguration: false, grossFloorArea: 7000, parkingSpaces: 250 }), expect: ['ES.PERMIT.MADRID_LICENCE', 'ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'Madrid 30 m office — fire report', params: office({ esMadrid: true, evacuationHeight: 30, height: 34, storeys: 10 }), expect: ['ES.FIRE.MADRID_FIRE_REPORT'], absent: ['ES.FIRE.MADRID_FIRE_REPORT_CHECK'] },
+  { name: 'Madrid 28 m exactly — fire report (28 m or more)', params: office({ esMadrid: true, evacuationHeight: 28, height: 32, storeys: 9 }), expect: ['ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'Madrid hotel with 250 people — fire report', params: hotel({ esMadrid: true, occupancy: 250 }), expect: ['ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'Madrid hotel with 120 people — no fire report', params: hotel({ esMadrid: true }), expect: [], absent: ['ES.FIRE.MADRID_FIRE_REPORT', 'ES.FIRE.MADRID_FIRE_REPORT_CHECK'] },
+  { name: 'Madrid assembly with 600 people — fire report', params: venue({ esMadrid: true, occupancy: 600 }), expect: ['ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'Madrid assembly with 300 people — check (shows and dance over 200)', params: venue({ esMadrid: true }), expect: ['ES.FIRE.MADRID_FIRE_REPORT_CHECK'], absent: ['ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'Madrid office 3,000 m² — check public-facing area', params: office({ esMadrid: true, grossFloorArea: 3000, occupancy: 250 }), expect: ['ES.FIRE.MADRID_FIRE_REPORT_CHECK'], absent: ['ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'Madrid school 4,500 m² — fire report', params: school({ esMadrid: true, grossFloorArea: 4500, occupancy: 600 }), expect: ['ES.FIRE.MADRID_FIRE_REPORT'] },
+  { name: 'outside Madrid — no Madrid fire report', params: office({ esMadrid: false, evacuationHeight: 30, height: 34 }), expect: ['ES.PERMIT.LICENSING_NOT_COVERED'], absent: ['ES.FIRE.MADRID_FIRE_REPORT'] },
 ]
 
 export const ES_RULE_IDS = [...new Set(ES_FIXTURES.flatMap((f) => [...f.expect, ...(f.absent ?? [])]))].sort()

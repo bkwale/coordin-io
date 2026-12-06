@@ -27,12 +27,15 @@ type Params = {
   esUse?: 'administrativo' | 'comercial' | 'publica_concurrencia' | 'residencial_publico' | 'docente' | 'vivienda' | 'aparcamiento'
   evacuationHeight?: number; occupancy?: number; hotelRooms?: number; salesArea?: number; upperUsefulArea?: number
   fullRenovation?: boolean; envelopeOver25?: boolean; dhwLitresPerDay?: number; esRadonZone?: 'none' | 'I' | 'II'
+  esBudget?: number; personDays?: number; designers?: number; publicClient?: boolean; alterConfiguration?: boolean; esMadrid?: boolean
 }
 
 /** Answers that only mean something in one jurisdiction — dropped when the architect switches, so they never reach the other rule set. */
 const EE_ONLY: (keyof Params)[] = ['detailedPlanExists', 'detailedPlanAgeYears', 'urbanArea', 'districtHeatingAvailable', 'seasonalUseOnly', 'placeOfWorship', 'county', 'heatedArea', 'enclosedNetArea', 'nearMajorRoad', 'timberStructure']
 const GB_ONLY: (keyof Params)[] = ['conservationArea', 'article4', 'extensionDepth', 'extensionHeight', 'extensionStoreys', 'floodZone', 'siteAreaHa', 'priorityHabitat', 'domesticClient', 'contractors', 'constructionDays', 'peakWorkers', 'boundaryWork', 'cilChargingArea', 'radonAffectedArea']
-const ES_ONLY: (keyof Params)[] = ['esUse', 'evacuationHeight', 'occupancy', 'hotelRooms', 'salesArea', 'upperUsefulArea', 'fullRenovation', 'envelopeOver25', 'dhwLitresPerDay', 'esRadonZone']
+const ES_ONLY: (keyof Params)[] = ['esUse', 'evacuationHeight', 'occupancy', 'hotelRooms', 'salesArea', 'upperUsefulArea', 'fullRenovation', 'envelopeOver25', 'dhwLitresPerDay', 'esRadonZone', 'esBudget', 'personDays', 'designers', 'publicClient', 'alterConfiguration', 'esMadrid']
+/** Same meaning in England (CDM) and Spain (RD 1627/1997): kept when switching between the two */
+const GB_ES_SHARED: (keyof Params)[] = ['contractors', 'constructionDays', 'peakWorkers']
 const ES_USES: [string, string][] = [['administrativo', 'Offices (Administrativo)'], ['comercial', 'Retail (Comercial)'], ['publica_concurrencia', 'Assembly: restaurants, culture, sport (Pública Concurrencia)'], ['residencial_publico', 'Hotel or hostel (Residencial Público)'], ['docente', 'Teaching (Docente)'], ['vivienda', 'Housing (Residencial Vivienda)'], ['aparcamiento', 'Car park (Aparcamiento)']]
 const GB_DEFAULTS: Partial<Params> = { contractors: 1 }
 type Item = { id: string; ruleId: string | null; requirement: string; titleLocal: string | null; citation: string | null; source: string | null; because: string | null; confidence: string | null; comments: string | null; status: string; section: string | null; addedByArchitect: boolean; ruleSetVersion: string | null }
@@ -97,7 +100,7 @@ export default function RegulatoryPage() {
   const switchedForm = (f: Params, j: Params['jurisdiction']): Params => {
     if (f.jurisdiction === j) return f
     const next: Params = { ...f, jurisdiction: j }
-    for (const k of [...(j === 'EE' ? [] : EE_ONLY), ...(j === 'GB' ? [] : GB_ONLY), ...(j === 'ES' ? [] : ES_ONLY)]) delete next[k]
+    for (const k of [...(j === 'EE' ? [] : EE_ONLY), ...(j === 'GB' ? [] : GB_ONLY.filter((k) => !(j === 'ES' && GB_ES_SHARED.includes(k)))), ...(j === 'ES' ? [] : ES_ONLY)]) delete next[k]
     delete next.heritage // listed, monument and BIC are different legal tests
     // Same key, different meaning: "temporary" is ≤ 2 years in Estonia, ≤ 5 in England; protected area differs too
     delete next.temporary; delete next.protectedArea
@@ -146,13 +149,13 @@ export default function RegulatoryPage() {
     <div className="space-y-4">
     {isES && (
       <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-900">
-        <p className="font-medium">Spain: Building Code only, first version.</p>
-        <p className="mt-0.5">This checklist covers the Código Técnico: fire (DB-SI), accessibility (DB-SUA 9), energy (DB-HE), noise and radon. It does not yet cover who must sign the project, the health and safety study, construction waste, the energy certificate, or which licence route applies in Madrid. It has not been reviewed by a Spanish architect. Add anything missing with “Add missing item”.</p>
+        <p className="font-medium">Spain: first version, not yet reviewed by a Spanish architect.</p>
+        <p className="mt-0.5">Covers the Código Técnico (fire, accessibility, energy, noise, radon), the LOE (project, signatories, reception, ten-year insurance), site health and safety (RD 1627/1997) and licensing in the city of Madrid (Ordenanza 6/2022). Not yet: the energy certificate, the waste study, the regional commerce law, planning parameters, ICIO, and licensing outside Madrid city. Add anything missing with “Add missing item”.</p>
       </div>
     )}
     <div className="flex gap-6 items-start">
       {/* ── Questionnaire ─────────────────────────────────── */}
-      <aside className="w-[340px] shrink-0 rounded-xl border border-surface-200 bg-white p-5 sticky top-4">
+      <aside className="w-[340px] shrink-0 rounded-xl border border-surface-200 bg-white p-5 sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto">
         <DocumentPrefill
           jurisdiction={form.jurisdiction}
           projectId={projectId}
@@ -164,7 +167,7 @@ export default function RegulatoryPage() {
         <div className="flex items-center gap-2 mb-1"><Scale className="w-4 h-4 text-accent-600" /><h2 className="text-[14px] font-semibold text-ink-900">Project parameters</h2></div>
         <p className="text-[11px] text-ink-400 mb-4">Answer what you know. The engine only uses deterministic rules — no AI judgement.</p>
 
-        <Field label="Jurisdiction"><Select value={form.jurisdiction} onChange={(v) => switchJurisdiction(v as Params['jurisdiction'])} options={[['EE', 'Estonia — Ehitusseadustik'], ['GB', 'England — planning, Building Regs, BSA, CDM'], ['ES', 'Spain — Building Code (CTE) only'], ['PL', 'Poland — rule set coming', true]]} /></Field>
+        <Field label="Jurisdiction"><Select value={form.jurisdiction} onChange={(v) => switchJurisdiction(v as Params['jurisdiction'])} options={[['EE', 'Estonia — Ehitusseadustik'], ['GB', 'England — planning, Building Regs, BSA, CDM'], ['ES', 'Spain — CTE, LOE, site safety, Madrid licensing'], ['PL', 'Poland — rule set coming', true]]} /></Field>
         {isGB && <p className="text-[10px] text-ink-400 -mt-1 mb-2">England only. Wales, Scotland and Northern Ireland have their own rules and are not covered yet.</p>}
         {isES && <Field label="Use (as the Building Code names it)"><Select value={form.esUse ?? 'administrativo'} onChange={(v) => setForm((f) => ({ ...f, esUse: v as Params['esUse'], buildingType: v === 'vivienda' ? 'apartment_block' : 'non_residential' }))} options={ES_USES} /></Field>}
         {!isES && <Field label="Building type"><Select value={form.buildingType} onChange={(v) => set('buildingType', v as Params['buildingType'])} options={[['detached_house', 'Detached house'], ['semi_detached', 'Semi-detached'], ['terraced', 'Terraced'], ['apartment_block', 'Apartment block'], ['non_residential', 'Non-residential'], ['other', 'Other']]} /></Field>}
@@ -213,12 +216,24 @@ export default function RegulatoryPage() {
           {form.esUse === 'residencial_publico' && <Field label="Rooms (alojamientos)"><OptNum value={form.hotelRooms} onChange={(v) => set('hotelRooms', v === undefined ? undefined : Math.round(v))} /></Field>}
           {form.esUse === 'comercial' && <Field label="Public sales area (m²)" hint="blank: built area is used"><OptNum value={form.salesArea} onChange={(v) => set('salesArea', v)} /></Field>}
           <Field label="Hot water demand (l/day)" hint="blank if not known"><OptNum value={form.dhwLitresPerDay} onChange={(v) => set('dhwLitresPerDay', v)} /></Field>
+          <Field label="Municipality"><Select value={form.esMadrid === undefined ? '' : form.esMadrid ? 'madrid' : 'other'} onChange={(v) => set('esMadrid', v === '' ? undefined : v === 'madrid')} options={[['', 'Not stated'], ['madrid', 'City of Madrid'], ['other', 'Elsewhere in Spain']]} /></Field>
           <Field label="Radon zone (DB-HS 6, Apéndice B)"><Select value={form.esRadonZone ?? ''} onChange={(v) => set('esRadonZone', (v || undefined) as Params['esRadonZone'])} options={[['', 'Not checked'], ['none', 'Not listed (Madrid city)'], ['I', 'Zone I'], ['II', 'Zone II']]} /></Field>
           <div className="mt-3 space-y-1.5">
             {form.workType === 'reconstruction' && <Toggle label="Full renovation (reforma integral)" value={!!form.fullRenovation} onChange={(v) => set('fullRenovation', v)} />}
+            {form.workType === 'reconstruction' && !form.fullRenovation && <Field label="Changes the exterior, volume or structure?"><Select value={form.alterConfiguration === undefined ? '' : form.alterConfiguration ? 'yes' : 'no'} onChange={(v) => set('alterConfiguration', v === '' ? undefined : v === 'yes')} options={[['', 'Not known'], ['yes', 'Yes'], ['no', 'No']]} /></Field>}
             {form.workType === 'reconstruction' && <Toggle label="Over 25% of the envelope renewed with the heating or cooling plant" value={!!form.envelopeOver25} onChange={(v) => set('envelopeOver25', v)} />}
             <Toggle label="Protected building (BIC or catalogued)" value={!!form.heritage} onChange={(v) => set('heritage', v)} />
             <Toggle label="Temporary (≤ 2 years)" value={!!form.temporary} onChange={(v) => set('temporary', v)} />
+            <Toggle label="Client is a public administration" value={!!form.publicClient} onChange={(v) => set('publicClient', v)} />
+          </div>
+          <Section label="Site health and safety (RD 1627/1997)" />
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Contract budget (€)" hint="ejecución por contrata"><OptNum value={form.esBudget} onChange={(v) => set('esBudget', v)} /></Field>
+            <Field label="Designers" hint="proyectistas"><OptNum value={form.designers} onChange={(v) => set('designers', v === undefined ? undefined : Math.round(v))} /></Field>
+            <Field label="Contractors + self-employed"><OptNum value={form.contractors} onChange={(v) => set('contractors', v === undefined ? undefined : Math.round(v))} /></Field>
+            <Field label="Working days"><OptNum value={form.constructionDays} onChange={(v) => set('constructionDays', v === undefined ? undefined : Math.round(v))} /></Field>
+            <Field label="Peak workers at once"><OptNum value={form.peakWorkers} onChange={(v) => set('peakWorkers', v === undefined ? undefined : Math.round(v))} /></Field>
+            <Field label="Person-days" hint="blank: worked out if possible"><OptNum value={form.personDays} onChange={(v) => set('personDays', v === undefined ? undefined : Math.round(v))} /></Field>
           </div>
         </>}
         {isGB && <>

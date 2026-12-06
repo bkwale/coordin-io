@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { match, getRuleSet, AVAILABLE_JURISDICTIONS, DISCIPLINE_LABELS } from '../index'
-import { ES_RULESET, accessibleRooms, accessibleParking, requiredR, stairClass, evacH } from '../datasets/es'
+import { ES_RULESET, accessibleRooms, accessibleParking, requiredR, stairClass, evacH, safetyStudy, needsProject, madridLicence, SAFETY_STUDY_BUDGET_EUR } from '../datasets/es'
 import { ProjectParametersSchema } from '../schema'
 import { ES_FIXTURES, ES_RULE_IDS } from './es.fixtures'
 import type { ProjectParameters } from '../types'
@@ -11,25 +11,24 @@ describe('ES rule set — shape', () => {
   it('is registered and versioned', () => {
     expect(getRuleSet('ES')).toBe(ES_RULESET)
     expect(AVAILABLE_JURISDICTIONS).toContain('ES')
-    expect(ES_RULESET.version).toBe('ES-CTE-0.1')
-    expect(ES_RULESET.sourceUrl).toContain('codigotecnico.org')
+    expect(ES_RULESET.version).toBe('ES-0.2')
   })
   it('has unique, well-formed rule IDs', () => {
     const ids = ES_RULESET.rules.map((r) => r.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const id of ids) expect(id).toMatch(/^ES\.[A-Z]+\.[A-Z0-9_]+$/)
   })
-  it('every rule cites a Documento Básico, has a Spanish title and belongs to Spain', () => {
+  it('every rule cites one of the four loaded texts, has a Spanish title and belongs to Spain', () => {
     for (const r of ES_RULESET.rules) {
       expect(r.jurisdiction).toBe('ES')
-      expect(r.citation, r.id).toMatch(/^DB-(SI|SUA|HE|HR|HS)/)
-      expect(r.source, r.id).toMatch(/^CTE DB-/)
+      expect(r.citation, r.id).toMatch(/^(DB-(SI|SUA|HE|HR|HS)|LOE art\.|RD 1627\/1997 art\.|Ordenanza 6\/2022)/)
+      expect(r.source, r.id).toMatch(/^(CTE DB-|Ley 38\/1999|RD 1627\/1997|Ordenanza 6\/2022)/)
       expect(r.titleLocal, r.id).toBeTruthy()
     }
   })
-  it('holds only Building Code rules: no permit, planning, design or supervision items yet', () => {
+  it('has no planning rules yet (PGOUM not loaded), and every area has a Spanish label', () => {
     const disciplines = new Set(ES_RULESET.rules.map((r) => r.discipline))
-    for (const d of ['permit', 'planning', 'design', 'supervision']) expect(disciplines.has(d as never)).toBe(false)
+    expect(disciplines.has('planning')).toBe(false)
     for (const d of disciplines) expect(DISCIPLINE_LABELS[d].es).toBeTruthy()
   })
   it('marks the structure table as not yet eyeballed', () => {
@@ -40,7 +39,7 @@ describe('ES rule set — shape', () => {
     expect(ES_RULE_IDS.filter((id) => !defined.includes(id))).toEqual([])
     const expected = new Set(ES_FIXTURES.flatMap((f) => f.expect))
     expect(defined.filter((id) => !expected.has(id))).toEqual([])
-    expect(ES_FIXTURES.length).toBeGreaterThanOrEqual(80)
+    expect(ES_FIXTURES.length).toBeGreaterThanOrEqual(130)
     expect(new Set(ES_FIXTURES.map((f) => f.name)).size).toBe(ES_FIXTURES.length)
   })
 })
@@ -109,9 +108,38 @@ describe('ES helpers — figures from the tables', () => {
   })
 })
 
+describe('ES helpers — LOE, RD 1627 and Madrid', () => {
+  it('the safety-study budget is 75 million pesetas at the fixed rate', () => {
+    expect(SAFETY_STUDY_BUDGET_EUR).toBe(Math.round((75_000_000 / 166.386) * 100) / 100)
+  })
+  it('safety study is decided only when every test can be answered', () => {
+    expect(safetyStudy(P({}))).toBeNull()
+    expect(safetyStudy(P({ esBudget: 1_000_000 }))).toBe('full')
+    expect(safetyStudy(P({ esBudget: 100, constructionDays: 25 }))).toBeNull() // person-days unknown
+    expect(safetyStudy(P({ esBudget: 100, constructionDays: 25, personDays: 100 }))).toBe('basic')
+    expect(safetyStudy(P({ esBudget: 100, peakWorkers: 20, personDays: 500 }))).toBe('basic')
+    expect(safetyStudy(P({ esBudget: 100, constructionDays: 25, peakWorkers: 20 }))).toBe('basic') // 500 person-days at most
+    expect(safetyStudy(P({ esBudget: 100, constructionDays: 26, peakWorkers: 20 }))).toBeNull()   // could be 520
+  })
+  it('needsProject never assumes on an unclear reform', () => {
+    expect(needsProject(P({ workType: 'reconstruction' }))).toBeNull()
+    expect(needsProject(P({ workType: 'reconstruction', alterConfiguration: false }))).toBe(false)
+    expect(needsProject(P({ workType: 'demolition', heritage: true }))).toBe(false)
+  })
+  it('Madrid route is only decided for the city of Madrid', () => {
+    expect(madridLicence(P({ esUse: 'administrativo' }))).toBeNull()
+    expect(madridLicence(P({ esUse: 'administrativo', esMadrid: false }))).toBeNull()
+    expect(madridLicence(P({ esUse: 'administrativo', esMadrid: true }))).toBe(true)
+  })
+  it('the safety-study reason names the trigger', () => {
+    const list = match(P({ esUse: 'administrativo', esBudget: 2_000_000, constructionDays: 200, peakWorkers: 40 }), ES_RULESET)
+    expect(list.find((c) => c.ruleId === 'ES.SAFETY.STUDY_FULL')?.because).toBe('budget €2,000,000 ≥ €450,759.08; 200 working days with 40 workers at once')
+  })
+})
+
 describe('ES questionnaire schema', () => {
   it('accepts the Spanish answers', () => {
-    const r = ProjectParametersSchema.safeParse(P({ esUse: 'residencial_publico', evacuationHeight: 12.5, occupancy: 120, hotelRooms: 60, upperUsefulArea: 900, fullRenovation: false, envelopeOver25: true, dhwLitresPerDay: 3000, esRadonZone: 'I', salesArea: 0 }))
+    const r = ProjectParametersSchema.safeParse(P({ esUse: 'residencial_publico', evacuationHeight: 12.5, occupancy: 120, hotelRooms: 60, upperUsefulArea: 900, fullRenovation: false, envelopeOver25: true, dhwLitresPerDay: 3000, esRadonZone: 'I', salesArea: 0, esBudget: 1_200_000.5, personDays: 900, designers: 2, contractors: 4, constructionDays: 180, peakWorkers: 25, publicClient: true, alterConfiguration: true, esMadrid: true }))
     expect(r.success).toBe(true)
   })
   it('rejects an unknown use or radon zone', () => {
@@ -122,7 +150,7 @@ describe('ES questionnaire schema', () => {
   it('an Estonian or English project gets no Spanish rule, and Spanish answers add nothing to theirs', () => {
     const ee = getRuleSet('EE')!, gb = getRuleSet('GB')!
     const base: ProjectParameters = { jurisdiction: 'EE', buildingType: 'non_residential', workType: 'new_build', grossFloorArea: 1800, height: 14, storeys: 4 }
-    const withEs = { ...base, esUse: 'administrativo' as const, evacuationHeight: 30, hotelRooms: 80, esRadonZone: 'II' as const }
+    const withEs = { ...base, esUse: 'administrativo' as const, evacuationHeight: 30, hotelRooms: 80, esRadonZone: 'II' as const, esBudget: 5e6, designers: 3, esMadrid: true, alterConfiguration: true, publicClient: true }
     expect(match(withEs, ee).map((c) => c.ruleId)).toEqual(match(base, ee).map((c) => c.ruleId))
     expect(match({ ...withEs, jurisdiction: 'GB' }, gb).map((c) => c.ruleId)).toEqual(match({ ...base, jurisdiction: 'GB' }, gb).map((c) => c.ruleId))
     expect(match(withEs, ee).some((c) => c.ruleId.startsWith('ES.'))).toBe(false)

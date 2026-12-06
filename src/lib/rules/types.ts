@@ -59,6 +59,13 @@ export interface ProjectParameters {
   envelopeOver25?: boolean      // > 25% of the thermal envelope renewed together with the heat/cold generators (HE 0)
   dhwLitresPerDay?: number      // domestic hot water demand (HE 4)
   esRadonZone?: 'none' | 'I' | 'II'  // DB-HS 6 Apéndice B, looked up by municipality
+  // Spain — LOE, RD 1627/1997 and Madrid licensing. contractors, constructionDays and peakWorkers are shared with England.
+  esBudget?: number             // € — presupuesto de ejecución por contrata (RD 1627/1997 art. 4)
+  personDays?: number           // sum of every worker's days on site (RD 1627/1997 art. 4.1.c)
+  designers?: number            // proyectistas taking part in the project (RD 1627/1997 art. 3.1)
+  publicClient?: boolean        // works for a public administration
+  alterConfiguration?: boolean  // partial works that change the exterior, volume or structure (LOE art. 2.2.b)
+  esMadrid?: boolean            // site in the city of Madrid (Ordenanza 6/2022)
 }
 
 export interface Rule {
