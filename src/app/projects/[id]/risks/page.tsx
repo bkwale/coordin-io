@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 type Severity = 'high' | 'medium' | 'low'
 interface Signal { id: string; kind: string; area: string; severity: Severity; title: string; detail: string; link: string; record: { label: string }; cameBack?: boolean }
 interface Dismissed { signal: Signal; reason: string; dismissedByName: string; dismissedAt: string }
-interface Brief { id: string; status: string; createdAt: string; current: boolean; language: 'en' | 'et'; error: string | null; brief: { headline: string; overview: string; notes: string[]; priorities: Array<{ signalId: string; why: string; action: string; title: string; severity: Severity; link: string }> } | null }
+interface Brief { id: string; status: string; createdAt: string; current: boolean; language: 'en' | 'et' | 'es'; error: string | null; brief: { headline: string; overview: string; notes: string[]; priorities: Array<{ signalId: string; why: string; action: string; title: string; severity: Severity; link: string }> } | null }
 interface Data { signals: Signal[]; dismissed: Dismissed[]; counts: { total: number; high: number; medium: number; low: number }; generatedAt: string }
 
 const errText = (d: { error?: unknown }, fallback: string) => (typeof d.error === 'string' ? d.error : (d.error as { message?: string } | undefined)?.message) || fallback
@@ -32,7 +32,7 @@ export default function ProjectRisksPage() {
   const [brief, setBrief] = useState<Brief | null>(null)
   const [writing, setWriting] = useState(false)
   const [briefError, setBriefError] = useState<string | null>(null)
-  const [language, setLanguage] = useState<'en' | 'et'>('en')
+  const [language, setLanguage] = useState<'en' | 'et' | 'es'>('en')
 
   const loadBrief = useCallback(async () => {
     try {
@@ -113,9 +113,10 @@ export default function ProjectRisksPage() {
                 <p className="flex items-center gap-2 text-[12px] font-semibold text-ink-800"><Sparkles className="h-4 w-4 text-accent-600" /> AI brief</p>
                 <div className="flex items-center gap-2">
                   <label htmlFor="brief-language" className="sr-only">Language of the brief</label>
-                  <select id="brief-language" value={language} onChange={(e) => setLanguage(e.target.value as 'en' | 'et')} disabled={writing} className="rounded-lg border border-ink-100 bg-white px-2 py-1 text-[11px] text-ink-700">
+                  <select id="brief-language" value={language} onChange={(e) => setLanguage(e.target.value as 'en' | 'et' | 'es')} disabled={writing} className="rounded-lg border border-ink-100 bg-white px-2 py-1 text-[11px] text-ink-700">
                     <option value="en">English</option>
                     <option value="et">Eesti</option>
+                    <option value="es">Español</option>
                   </select>
                   <button onClick={writeBrief} disabled={writing} className="inline-flex items-center gap-1.5 rounded-lg bg-ink-900 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-ink-800 disabled:opacity-50">
                     {writing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{writing ? 'Writing…' : brief?.brief ? 'Write again' : 'Write a brief'}

@@ -58,19 +58,23 @@ export async function readDocumentPages(bytes: Uint8Array, fileName = ''): Promi
   throw new IngestError('not_pdf', 'Only PDF and Word (.docx) files can be summarised.')
 }
 
-const STOPWORDS = { et: new Set(['ja', 'on', 'ei', 'ning', 'või', 'kui', 'mis', 'et', 'tuleb', 'peab', 'kuni', 'ning', 'oma', 'selle', 'see']), en: new Set(['the', 'and', 'of', 'is', 'to', 'shall', 'with', 'for', 'be', 'are', 'this', 'that', 'in', 'by', 'not']) }
+const STOPWORDS = { et: new Set(['ja', 'on', 'ei', 'ning', 'või', 'kui', 'mis', 'et', 'tuleb', 'peab', 'kuni', 'ning', 'oma', 'selle', 'see']), en: new Set(['the', 'and', 'of', 'is', 'to', 'shall', 'with', 'for', 'be', 'are', 'this', 'that', 'in', 'by', 'not']),
+  // Words shared with other languages ('de', 'en', 'a', 'no') are left out so an English or Estonian text never counts as Spanish
+  es: new Set(['el', 'los', 'las', 'del', 'que', 'por', 'para', 'con', 'una', 'será', 'deberá', 'según', 'como', 'este', 'esta', 'entre', 'sobre', 'cuando', 'obra', 'obras']) }
 
 /**
  * The language the summary is written in when the user did not choose one. Decided by counting common words, not
  * by the model: on a long English document full of Estonian names, the model wrote the summary in Estonian.
- * Returns 'same' when the text is not clearly Estonian or English (the model then decides).
+ * Returns 'same' when the text is not clearly Estonian, English or Spanish (the model then decides).
  */
 export function resolveLanguage(requested: SummaryLanguage, pages: string[]): SummaryLanguage {
   if (requested !== 'same') return requested
-  let et = 0, en = 0
-  for (const w of pages.join(' ').slice(0, 200_000).toLowerCase().split(/[^\p{L}]+/u)) { if (STOPWORDS.et.has(w)) et++; else if (STOPWORDS.en.has(w)) en++ }
-  if (et + en < 40) return 'same'
-  return et > en * 2 ? 'et' : en > et * 2 ? 'en' : 'same'
+  const n = { et: 0, en: 0, es: 0 }
+  for (const w of pages.join(' ').slice(0, 200_000).toLowerCase().split(/[^\p{L}]+/u)) { if (STOPWORDS.et.has(w)) n.et++; else if (STOPWORDS.en.has(w)) n.en++; else if (STOPWORDS.es.has(w)) n.es++ }
+  if (n.et + n.en + n.es < 40) return 'same'
+  // One language must have at least twice the words of the other two together
+  for (const l of ['et', 'en', 'es'] as const) if (n[l] > (n.et + n.en + n.es - n[l]) * 2) return l
+  return 'same'
 }
 
 /** Consecutive pages grouped into sections of about `maxChars`. A single oversized page becomes its own section. */

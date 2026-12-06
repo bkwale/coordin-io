@@ -41,12 +41,13 @@ export function flagsHash(signals: RiskSignal[]): string {
   return createHash('sha256').update(JSON.stringify(stable)).digest('hex').slice(0, 20)
 }
 
-/** Small numbers written as words, so "three conditions" is checked like "3 conditions". English and Estonian. */
+/** Small numbers written as words, so "three conditions" is checked like "3 conditions". English, Estonian and Spanish. */
 const NUMBER_WORDS: Record<string, number> = {
   two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
   kaks: 2, kolm: 3, neli: 4, viis: 5, kuus: 6, seitse: 7, kaheksa: 8, 'üheksa': 9, 'kümme': 10,
+  dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
 }
-// "one"/"üks" are left out on purpose: they are used as articles ("one of them") far more often than as counts.
+// "one"/"üks"/"un"/"una"/"uno" are left out on purpose: they are used as articles ("one of them") far more often than as counts.
 
 /** Numbers in a piece of text, written with a dot. A digit glued to a letter is part of a name or unit (m2, R60), not a number. */
 export function numbersIn(text: string): string[] {

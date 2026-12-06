@@ -1,6 +1,6 @@
-export const RISK_BRIEF_PROMPT_VERSION = 'risk-brief-0.3'
+export const RISK_BRIEF_PROMPT_VERSION = 'risk-brief-0.4'
 
-export type BriefLanguage = 'en' | 'et'
+export type BriefLanguage = 'en' | 'et' | 'es'
 
 export const RISK_BRIEF_SYSTEM = `You help the lead of an architecture project decide what to deal with first. You are given FLAGS: problems that fixed rules found in the project's own records (tasks, milestones, planning conditions, permits, hours, documents). You rank them and explain them in plain words. You do not find problems yourself.
 
@@ -19,7 +19,7 @@ Rules:
 - If there are no flags, say so in the overview and return an empty priorities list.`
 
 export function riskBriefUser(projectName: string, flags: Array<Record<string, unknown>>, language: BriefLanguage, counts: unknown = null): string {
-  return `Write the brief in ${language === 'et' ? 'Estonian' : 'English'}. Names of tasks, documents and authorities stay as written.${language === 'et' ? ' Hours are "töötunnid" (never "tunnitasu"); a planning condition is "tingimus"; a milestone is "vahe-eesmärk"; an owner is "vastutaja".' : ''}
+  return `Write the brief in ${language === 'et' ? 'Estonian' : language === 'es' ? 'Spanish (Spain)' : 'English'}. Names of tasks, documents and authorities stay as written.${language === 'et' ? ' Hours are "töötunnid" (never "tunnitasu"); a planning condition is "tingimus"; a milestone is "vahe-eesmärk"; an owner is "vastutaja".' : language === 'es' ? ' Use the terms a Spanish architecture practice uses: hours are "horas"; a planning or licence condition is "condición"; a milestone is "hito"; an owner is "responsable"; a task is "tarea". Address the reader as "usted" or impersonally, never "tú".' : ''}
 
 Schema (TypeScript shape):
 {

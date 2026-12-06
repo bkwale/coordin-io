@@ -38,7 +38,7 @@ Schema (TypeScript shape):
   heritage: {value:{applies:boolean, note}},
   environment, fireSafety,
   conditions: [{topic, text, page, mandatory}],
-  language: "et"|"en"|"pl"|"other",
+  language: "et"|"en"|"pl"|"es"|"other",
   warnings: string[]
 }
 Every leaf except useCodes/surveysRequired/conditions/language/warnings is wrapped as {value, confidence, page, quote}.

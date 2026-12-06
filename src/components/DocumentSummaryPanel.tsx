@@ -21,7 +21,7 @@ interface Run {
   revision: string | null; pages: number | null; tasks: Record<string, string>
 }
 interface Member { id: string; fullName: string }
-type Language = 'same' | 'et' | 'en'
+type Language = 'same' | 'et' | 'en' | 'es'
 
 const errText = (d: { error?: unknown }, fallback: string) => (typeof d.error === 'string' ? d.error : (d.error as { message?: string } | undefined)?.message) || fallback
 const STAGE_LABEL: Record<string, string> = { read: 'Reading the file', ingest: 'Preparing', sections: 'Reading section by section', extract: 'Writing the summary', map: 'Checking every quote against the document' }
@@ -144,6 +144,7 @@ export function DocumentSummaryPanel({ projectId, document, onClose }: { project
       <select id="summary-language" className={select} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
         <option value="same">the document’s language</option>
         <option value="et">Estonian</option>
+        <option value="es">Spanish</option>
         <option value="en">English</option>
       </select>
       <button onClick={start} disabled={starting} className="inline-flex items-center gap-1.5 rounded-lg bg-ink-900 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-ink-800 disabled:opacity-50">

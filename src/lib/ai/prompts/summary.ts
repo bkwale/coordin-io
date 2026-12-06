@@ -1,7 +1,7 @@
-export const SUMMARY_PROMPT_VERSION = 'summary-0.6'
+export const SUMMARY_PROMPT_VERSION = 'summary-0.7'
 
-export type SummaryLanguage = 'same' | 'et' | 'en'
-const LANG_NAME: Record<Exclude<SummaryLanguage, 'same'>, string> = { et: 'Estonian', en: 'English' }
+export type SummaryLanguage = 'same' | 'et' | 'en' | 'es'
+const LANG_NAME: Record<Exclude<SummaryLanguage, 'same'>, string> = { et: 'Estonian', en: 'English', es: 'Spanish' }
 const writeIn = (l: SummaryLanguage) => (l === 'same' ? 'Write in the language of the document.' : `Write in ${LANG_NAME[l]}, whatever the language of the document.`)
 
 const SHARED_RULES = `Rules:
@@ -28,7 +28,7 @@ ${SHARED_RULES}
 const SCHEMA = `{
   title: string|null,              // the document's own title, as written
   documentType: "specification"|"report"|"minutes"|"letter"|"contract"|"permit"|"other",
-  language: "et"|"en"|"other",     // language of the document
+  language: "et"|"en"|"es"|"other", // language of the document
   summary: string,
   keyPoints: [{ text, page, quote }],
   decisions: [{ text, page, quote }],
