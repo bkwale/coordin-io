@@ -36,7 +36,7 @@ export const GET = withProjectAccess(async (_request: NextRequest, { projectId, 
 })
 
 /**
- * POST /api/projects/[id]/risks/brief — body { language?: 'en' | 'et' }
+ * POST /api/projects/[id]/risks/brief — body { language?: 'en' | 'et' | 'es' }
  * Has the AI rank and explain the flags being raised right now. It is given only the flags, and everything it writes is
  * checked against them. If a brief for exactly these flags already exists in that language, that one is returned.
  */
@@ -46,7 +46,7 @@ export const POST = withProjectAccess(async (request: NextRequest, { projectId, 
     const limited = await checkRateLimit(`ai-risk-brief:${authUserId}`, { maxRequests: 4, windowMs: 60_000 })
     if (limited) return limited
     const body = await parseBody(request).catch(() => ({} as Record<string, unknown>))
-    const language = body.language === 'et' ? 'et' : 'en'
+    const language = body.language === 'et' ? 'et' : body.language === 'es' ? 'es' : 'en'
 
     const { active } = await activeRiskSignals(projectId, project.organisationId)
     if (active.length === 0) throw new ValidationError('Nothing is flagged, so there is nothing to brief.')

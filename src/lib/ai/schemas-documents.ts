@@ -65,7 +65,7 @@ export const PlanningConditionsSchema = z.object({
     page: z.number().int().nullable(),
     mandatory: z.boolean(),
   })).max(60),
-  language: z.enum(['et', 'en', 'pl', 'other']),
+  language: z.enum(['et', 'en', 'pl', 'es', 'other']),
   warnings: z.array(z.string().max(200)).max(10),
 })
 export type PlanningConditions = z.infer<typeof PlanningConditionsSchema>
@@ -91,7 +91,7 @@ export const BriefSchema = z.object({
     districtHeatingAvailable: Paged(z.boolean()),
     urbanArea: Paged(z.boolean()),
   }),
-  language: z.enum(['et', 'en', 'pl', 'other']),
+  language: z.enum(['et', 'en', 'pl', 'es', 'other']),
   warnings: z.array(z.string().max(200)).max(10),
 })
 export type Brief = z.infer<typeof BriefSchema>
@@ -220,7 +220,7 @@ export function normaliseBrief(raw: unknown): unknown {
     p[k] = f
   }
   if (r.language && typeof r.language === 'object') r.language = r.language.value
-  if (!['et', 'en', 'pl', 'other'].includes(r.language)) r.language = 'other'
+  if (!['et', 'en', 'pl', 'es', 'other'].includes(r.language)) r.language = 'other'
   if (!Array.isArray(r.warnings)) r.warnings = []
   r.warnings = r.warnings.filter((w: unknown) => typeof w === 'string').map((w: string) => w.slice(0, 200)).slice(0, 10)
   return r
@@ -266,7 +266,7 @@ export const DecisionNoticeSchema = z.object({
   })).max(100),
   refusalReasons: z.array(z.object({ number: z.number().int().nullable(), text: z.string().max(2000), page: z.number().int().nullable() })).max(20),
   timeLimitYears: Paged(Num),
-  language: z.enum(['et', 'en', 'pl', 'other']),
+  language: z.enum(['et', 'en', 'pl', 'es', 'other']),
   warnings: z.array(z.string().max(200)).max(10),
 })
 export type DecisionNotice = z.infer<typeof DecisionNoticeSchema>
@@ -329,7 +329,7 @@ export function normaliseDecisionNotice(raw: unknown): unknown {
     return text ? { number: int(c?.number), text: String(text).slice(0, 2000), page: Number.isInteger(c?.page) && c.page > 0 ? c.page : null } : null
   }).filter(Boolean).slice(0, 20)
   if (r.language && typeof r.language === 'object') r.language = r.language.value
-  if (!['et', 'en', 'pl', 'other'].includes(r.language)) r.language = 'en'
+  if (!['et', 'en', 'pl', 'es', 'other'].includes(r.language)) r.language = 'en'
   if (!Array.isArray(r.warnings)) r.warnings = []
   r.warnings = r.warnings.filter((w: unknown) => typeof w === 'string').map((w: string) => w.slice(0, 200)).slice(0, 10)
   return r

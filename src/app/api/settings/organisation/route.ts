@@ -50,7 +50,7 @@ export const PATCH = withAuth(
     const body = await request.json()
     const { name, logoUrl, defaultCurrency, currencies } = body
     const country = body.country === undefined ? undefined : countryCode(typeof body.country === 'string' ? body.country : null)
-    if (body.country !== undefined && body.country !== null && body.country !== '' && !country) throw new ValidationError('Country must be Estonia, United Kingdom or Nigeria')
+    if (body.country !== undefined && body.country !== null && body.country !== '' && !country) throw new ValidationError('Country must be Estonia, United Kingdom, Spain or Nigeria')
 
     if (name !== undefined && (typeof name !== 'string' || name.trim().length === 0)) {
       throw new ValidationError('Organisation name is required')

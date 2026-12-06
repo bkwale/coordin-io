@@ -1,21 +1,21 @@
 /**
- * Country defaults in one place. Coordin serves practices in Estonia, the UK and Nigeria (CWA);
+ * Country defaults in one place. Coordin serves practices in Estonia, the UK, Spain and Nigeria (CWA);
  * everything that differs by country — currency, VAT, time zone, rule set, stage framework,
  * address wording, bank format — is read from here, never hard-coded in a page.
  * Client-safe: no database access.
  */
 
-export type CountryCode = 'EE' | 'GB' | 'NG'
-export type RuleJurisdiction = 'EE' | 'GB'
+export type CountryCode = 'EE' | 'GB' | 'ES' | 'NG'
+export type RuleJurisdiction = 'EE' | 'GB' | 'ES'
 export type CurrencyCode = 'EUR' | 'GBP' | 'NGN' | 'USD'
-export type StageFramework = 'EVS_932' | 'RIBA' | 'NIGERIAN_CWA' | 'INTERNATIONAL' | 'DESIGN_BUILD' | 'CUSTOM'
+export type StageFramework = 'EVS_932' | 'RIBA' | 'ES_PROYECTO' | 'NIGERIAN_CWA' | 'INTERNATIONAL' | 'DESIGN_BUILD' | 'CUSTOM'
 export type BankFormat = 'iban' | 'uk_sort_code' | 'nuban'
 
 export interface CountryProfile {
   code: CountryCode
   name: string
   currency: CurrencyCode
-  /** Standard VAT rate, percent. EE 24% from 1 July 2025; GB 20%; NG 7.5%. */
+  /** Standard VAT rate, percent. EE 24% from 1 July 2025; GB 20%; ES 21% (IVA tipo general, Ley 37/1992 art. 90); NG 7.5%. */
   vatRate: number
   timezone: string
   /** Rule set on the Regulatory page, or null where Coordin has none yet. */
@@ -42,6 +42,13 @@ export const COUNTRIES: Record<CountryCode, CountryProfile> = {
     placeholders: { region: 'e.g. Greater Manchester', city: 'e.g. Manchester', postcode: 'e.g. M1 1AE', planningAuthority: 'e.g. Manchester City Council', buildingControl: 'e.g. Registered building control approver or local authority', address: 'e.g. 12 Ancoats Yard, Manchester' },
     planningHint: 'UK local planning authority for this site',
   },
+  // Spain: Building Code rule set only (see rules/datasets/es.ts). Mainland and Balearics only: the Canaries, Ceuta and Melilla use other taxes (IGIC, IPSI), not IVA.
+  ES: {
+    code: 'ES', name: 'Spain', currency: 'EUR', vatRate: 21, timezone: 'Europe/Madrid', jurisdiction: 'ES', stageFramework: 'ES_PROYECTO', bankFormat: 'iban', phonePrefix: '+34',
+    regionLabel: 'Province / region (provincia / comunidad autónoma)',
+    placeholders: { region: 'e.g. Comunidad de Madrid', city: 'e.g. Madrid', postcode: 'e.g. 28013', planningAuthority: 'e.g. Ayuntamiento de Madrid (Agencia de Actividades)', buildingControl: 'e.g. Ayuntamiento de Madrid, or a collaborating body (ECU)', address: 'e.g. Calle de Alcalá 45, Madrid' },
+    planningHint: 'The town hall (ayuntamiento) that grants the building licence',
+  },
   NG: {
     code: 'NG', name: 'Nigeria', currency: 'NGN', vatRate: 7.5, timezone: 'Africa/Lagos', jurisdiction: null, stageFramework: 'NIGERIAN_CWA', bankFormat: 'nuban', phonePrefix: '+234',
     regionLabel: 'State',
@@ -51,14 +58,15 @@ export const COUNTRIES: Record<CountryCode, CountryProfile> = {
 }
 
 /** Order shown in country pickers. */
-export const COUNTRY_OPTIONS: CountryCode[] = ['EE', 'GB', 'NG']
+export const COUNTRY_OPTIONS: CountryCode[] = ['EE', 'GB', 'ES', 'NG']
 
-/** Any stored country text ("Estonia", "EE", "England", "United Kingdom", "Nigeria", "NG") → code, or null. */
+/** Any stored country text ("Estonia", "EE", "England", "United Kingdom", "Spain", "España", "Nigeria", "NG") → code, or null. */
 export function countryCode(v: string | null | undefined): CountryCode | null {
   const t = (v ?? '').trim().toLowerCase()
   if (!t) return null
   if (t === 'ee' || t.startsWith('eston') || t === 'eesti') return 'EE'
   if (t === 'gb' || t === 'uk' || t.startsWith('england') || t.startsWith('united kingdom') || t.startsWith('great britain')) return 'GB'
+  if (t === 'es' || t.startsWith('spain') || t.startsWith('españa') || t.startsWith('espana')) return 'ES'
   if (t === 'ng' || t.startsWith('nigeria')) return 'NG'
   return null
 }
@@ -164,6 +172,20 @@ export const PLANNING: Record<CountryCode, PlanningProfile> = {
     conditionTypeLabels: { PRE_COMMENCEMENT: 'Before construction starts', PRE_OCCUPATION: 'Before the use permit' },
     sourceDocument: 'design conditions (projekteerimistingimused)',
   },
+  // Spain: licences are granted by the town hall. Names are the usual Spanish ones; the exact route (licence or
+  // sworn declaration) depends on the region and the town. No document reader for Spain yet.
+  ES: {
+    title: 'Licences & Planning',
+    applicationTypes: ['Consulta urbanística (planning enquiry)', 'Licencia de obra mayor (major works licence)', 'Declaración responsable de obras (sworn declaration for works)', 'Licencia de actividad (activity licence)', 'Declaración responsable de actividad (sworn declaration for activity)', 'Licencia de primera ocupación / funcionamiento (first occupation / operation)', 'Autorización de patrimonio (heritage authorisation)', 'Visado colegial (professional college endorsement)'],
+    placeholders: { authority: 'e.g. Ayuntamiento de Madrid (Agencia de Actividades)', type: 'e.g. Licencia de obra mayor', reference: 'e.g. expediente number', portal: 'https://sede.madrid.es/...', consultant: 'e.g. planning consultant or collaborating body (ECU)', trigger: 'e.g. Before works start', submission: 'e.g. Proyecto de ejecución visado' },
+    statusLabels: {
+      SUBMITTED: 'Submitted (registro de entrada)', INVALID_INFORMATION_REQUIRED: 'Requirement issued (requerimiento de subsanación)',
+      VALIDATED: 'Accepted for processing (en tramitación)', CONSULTATION: 'Public information / sector reports', COMMITTEE: 'Technical reports (informes técnicos)',
+      APPROVED: 'Granted (concedida)', APPEAL: 'Appeal (recurso)', CONDITIONS_DISCHARGE: 'Meeting conditions',
+    },
+    conditionTypeLabels: { PRE_COMMENCEMENT: 'Before works start', PRE_OCCUPATION: 'Before first occupation / operation' },
+    sourceDocument: null,
+  },
   // Nigerian firms keep the wording they have always had; Coordin has no document reader for Nigeria
   NG: { ...GB_PLANNING, sourceDocument: null },
 }
@@ -197,10 +219,13 @@ export interface LeaveRules {
 
 const DEFAULT_LEAVE: LeaveRules = { dayBasis: 'working', annualDays: 25, skipPublicHolidays: false, maxRequestDays: 25 }
 const EE_LEAVE: LeaveRules = { dayBasis: 'calendar', annualDays: 28, skipPublicHolidays: true, maxRequestDays: 35 }
+// Spain: at least 30 calendar days a year (Estatuto de los Trabajadores, art. 38.1). Counted in calendar days, so
+// weekends and public holidays inside a leave period count. A collective agreement may give more, or set working days.
+const ES_LEAVE: LeaveRules = { dayBasis: 'calendar', annualDays: 30, skipPublicHolidays: false, maxRequestDays: 30 }
 
-/** Leave rules for a firm's country. Only Estonia differs today; everyone else keeps working days and 25. */
+/** Leave rules for a firm's country. Estonia and Spain count calendar days; everyone else keeps working days and 25. */
 export function leaveRules(country: CountryCode | null | undefined): LeaveRules {
-  return country === 'EE' ? EE_LEAVE : DEFAULT_LEAVE
+  return country === 'EE' ? EE_LEAVE : country === 'ES' ? ES_LEAVE : DEFAULT_LEAVE
 }
 
 /** Easter Sunday (Gregorian), as a local date. */
@@ -223,3 +248,41 @@ export function estonianPublicHolidays(year: number): Date[] {
   const fixed: Array<[number, number]> = [[1, 1], [2, 24], [5, 1], [6, 23], [6, 24], [8, 20], [12, 24], [12, 25], [12, 26]]
   return [...fixed.map(([m, d]) => new Date(year, m - 1, d)), plus(-2), easter, plus(49)]
 }
+
+/**
+ * Spain's national public holidays for a year, plus Good Friday, under the yearly labour calendar. These are the
+ * dates that apply in every region. Each region moves or swaps a few (and adds its own), and each town adds two
+ * local days, so a firm should check the list against its region's official calendar.
+ * A holiday that falls on a Sunday is NOT moved here: whether it moves to the Monday is each region's decision.
+ */
+export function spanishNationalHolidays(year: number): Array<{ date: Date; name: string }> {
+  const easter = easterSunday(year)
+  const goodFriday = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() - 2)
+  const fixed: Array<[number, number, string]> = [
+    [1, 1, 'Año Nuevo'], [1, 6, 'Epifanía del Señor'], [5, 1, 'Fiesta del Trabajo'], [8, 15, 'Asunción de la Virgen'],
+    [10, 12, 'Fiesta Nacional de España'], [11, 1, 'Todos los Santos'], [12, 6, 'Día de la Constitución Española'],
+    [12, 8, 'Inmaculada Concepción'], [12, 25, 'Natividad del Señor'],
+  ]
+  return [...fixed.map(([m, d, name]) => ({ date: new Date(year, m - 1, d), name })), { date: goodFriday, name: 'Viernes Santo' }].sort((a, b) => a.date.getTime() - b.date.getTime())
+}
+
+/**
+ * The official 2027 calendar for the Community of Madrid (12 dates approved by its government on 30 September 2026),
+ * with the two local days of Madrid city. Other years and other regions are not held here: a firm enters its own.
+ */
+export const MADRID_HOLIDAYS_2027: Array<{ date: string; name: string; local?: true }> = [
+  { date: '2027-01-01', name: 'Año Nuevo' },
+  { date: '2027-01-06', name: 'Epifanía del Señor' },
+  { date: '2027-03-19', name: 'San José' },
+  { date: '2027-03-25', name: 'Jueves Santo' },
+  { date: '2027-03-26', name: 'Viernes Santo' },
+  { date: '2027-05-01', name: 'Fiesta del Trabajo' },
+  { date: '2027-05-15', name: 'San Isidro (Madrid city)', local: true },
+  { date: '2027-08-16', name: 'Asunción de la Virgen (moved from Sunday 15 August)' },
+  { date: '2027-10-12', name: 'Fiesta Nacional de España' },
+  { date: '2027-11-01', name: 'Todos los Santos' },
+  { date: '2027-11-09', name: 'Nuestra Señora de la Almudena (Madrid city)', local: true },
+  { date: '2027-12-06', name: 'Día de la Constitución Española' },
+  { date: '2027-12-08', name: 'Inmaculada Concepción' },
+  { date: '2027-12-25', name: 'Natividad del Señor' },
+]

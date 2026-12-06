@@ -26,6 +26,8 @@ const RULES: Rule[] = [
   (t, c) => t.replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b/g, () => (c(), '[iban]')),
   // Estonian personal ID code (isikukood): 11 digits, first digit 1–6, valid month/day
   (t, c) => t.replace(/\b[1-6]\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{4}\b/g, () => (c(), '[id-code]')),
+  // Spanish DNI (8 digits + letter) and NIE (X/Y/Z + 7 digits + letter). The letter is a check character, so drawing and file numbers rarely match.
+  (t, c) => t.replace(/\b(?:\d{8}|[XYZ]\d{7})[- ]?[TRWAGMYFPDXBNJZSQVHLCKE]\b/g, (m) => { const d = m.replace(/[- ]/g, ''); const num = Number(d.slice(0, -1).replace(/^X/, '0').replace(/^Y/, '1').replace(/^Z/, '2')); return 'TRWAGMYFPDXBNJZSQVHLCKE'[num % 23] === d.slice(-1) ? (c(), '[id-code]') : m }),
   // UK National Insurance number — spaced form, or after an NI label (bare 2+6+1 strings are often document refs)
   (t, c) => t.replace(/\b[A-CEGHJ-PR-TW-Z]{2} \d{2} \d{2} \d{2} [A-D]\b/g, () => (c(), '[ni-number]')),
   (t, c) => t.replace(/\b(NI(?:NO| number| no\.?)?|National Insurance(?: number)?)([ \t]*:?[ \t]*)[A-CEGHJ-PR-TW-Z]{2}\s?\d{2}\s?\d{2}\s?\d{2}\s?[A-D]\b/gi, (_m, l, sep) => (c(), `${l}${sep}[ni-number]`)),

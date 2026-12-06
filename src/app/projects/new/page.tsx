@@ -78,6 +78,7 @@ const MANAGEMENT_TYPES = [
 const WORK_STAGE_FRAMEWORKS = [
   { value: 'EVS_932', label: 'Estonian design stages (EVS 932)' },
   { value: 'RIBA', label: 'RIBA Plan of Work (0-7)' },
+  { value: 'ES_PROYECTO', label: 'Spanish project phases (proyecto básico / de ejecución)' },
   { value: 'NIGERIAN_CWA', label: 'Nigerian / CWA Stages' },
   { value: 'INTERNATIONAL', label: 'International' },
   { value: 'DESIGN_BUILD', label: 'Design-and-Build' },
@@ -111,6 +112,14 @@ const FRAMEWORK_STAGES: Record<string, { id: string; name: string }[]> = {
     { id: '4', name: 'Tööprojekt — working design' },
     { id: '5', name: 'Ehitus — construction and supervision' },
     { id: '6', name: 'Kasutusluba — occupancy permit and handover' },
+  ],
+  ES_PROYECTO: [
+    { id: '1', name: 'Estudios previos — preliminary studies' },
+    { id: '2', name: 'Anteproyecto — outline design' },
+    { id: '3', name: 'Proyecto básico — basic design (licence application)' },
+    { id: '4', name: 'Proyecto de ejecución — detailed design (before works start)' },
+    { id: '5', name: 'Dirección de obra — construction' },
+    { id: '6', name: 'Final de obra — completion and handover' },
   ],
   RIBA: [
     { id: '0', name: 'Stage 0 — Strategic Definition' },
@@ -568,10 +577,10 @@ export default function NewProjectPage() {
                   {COUNTRY_OPTIONS.map(c => <option key={c} value={COUNTRIES[c].name}>{COUNTRIES[c].name}</option>)}
                   <option value="OTHER">Other</option>
                 </select>
-                <p className="text-[11px] text-slate-400 mt-1">{ruleSet ? `Coordin builds the ${ruleSet === 'EE' ? 'Estonian' : 'English'} regulatory checklist for this project.` : 'No regulatory rule set for this country yet — everything else works the same.'}</p>
+                <p className="text-[11px] text-slate-400 mt-1">{ruleSet === 'ES' ? 'Coordin builds a Building Code (CTE) checklist for this project: fire, accessibility and energy. Licensing and site safety are not covered yet.' : ruleSet ? `Coordin builds the ${ruleSet === 'EE' ? 'Estonian' : 'English'} regulatory checklist for this project.` : 'No regulatory rule set for this country yet — everything else works the same.'}</p>
               </div>
             </div>
-            <StartFromDocument jurisdiction={ruleSet} onRead={applyReading} onSkip={() => setStep(2)} seedText={briefSeed} />
+            <StartFromDocument jurisdiction={ruleSet === 'ES' ? null : ruleSet} onRead={applyReading} onSkip={() => setStep(2)} seedText={briefSeed} />
           </div>
         )}
 
@@ -687,11 +696,11 @@ export default function NewProjectPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className={labelCls}>Latitude (optional)</label>
-                <input type="number" step="any" value={form.mapLatitude} onChange={e => update('mapLatitude', e.target.value)} placeholder={cc === 'EE' ? 'e.g. 59.4370' : cc === 'GB' ? 'e.g. 51.5072' : 'e.g. 6.5244'} className={`${fieldCls} placeholder:text-ink-300`} />
+                <input type="number" step="any" value={form.mapLatitude} onChange={e => update('mapLatitude', e.target.value)} placeholder={cc === 'EE' ? 'e.g. 59.4370' : cc === 'ES' ? 'e.g. 40.4168' : cc === 'GB' ? 'e.g. 51.5072' : 'e.g. 6.5244'} className={`${fieldCls} placeholder:text-ink-300`} />
               </div>
               <div>
                 <label className={labelCls}>Longitude (optional)</label>
-                <input type="number" step="any" value={form.mapLongitude} onChange={e => update('mapLongitude', e.target.value)} placeholder={cc === 'EE' ? 'e.g. 24.7536' : cc === 'GB' ? 'e.g. -0.1276' : 'e.g. 3.3792'} className={`${fieldCls} placeholder:text-ink-300`} />
+                <input type="number" step="any" value={form.mapLongitude} onChange={e => update('mapLongitude', e.target.value)} placeholder={cc === 'EE' ? 'e.g. 24.7536' : cc === 'ES' ? 'e.g. -3.7038' : cc === 'GB' ? 'e.g. -0.1276' : 'e.g. 3.3792'} className={`${fieldCls} placeholder:text-ink-300`} />
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -858,7 +867,7 @@ export default function NewProjectPage() {
           <div className="space-y-4">
             {ruleSet && !legacyCompliance ? (
               <div className="rounded-lg border border-accent-200 bg-accent-50/50 p-3 text-[13px] text-ink-700">
-                <b>The regulatory checklist is built for you.</b> After you create the project, Coordin opens its Regulatory page{reading ? ' with the document you read, ready to review' : ''} and builds the {ruleSet === 'EE' ? 'Estonian (Ehitusseadustik)' : 'England (planning, Building Regulations, Building Safety Act, CDM)'} checklist — every item with the law it comes from.
+                <b>The regulatory checklist is built for you.</b> After you create the project, Coordin opens its Regulatory page{reading ? ' with the document you read, ready to review' : ''} and builds the {ruleSet === 'EE' ? 'Estonian (Ehitusseadustik)' : ruleSet === 'ES' ? 'Spanish Building Code (CTE: fire, accessibility, energy)' : 'England (planning, Building Regulations, Building Safety Act, CDM)'} checklist — every item with the law it comes from.{ruleSet === 'ES' ? ' Licensing, the health and safety study and who signs the project are not covered yet.' : ''}
               </div>
             ) : (
               <p className="text-sm text-slate-600">Select all applicable compliance and certification requirements.</p>

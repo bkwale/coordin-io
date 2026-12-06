@@ -20,6 +20,9 @@ const PATTERNS: RegExp[] = [
   // Estonian
   /\b(eira|ignoreeri)\w*\b[^.\n]{0,40}\bjuhis/i,
   /\btehisintellekt\w*\b[^.\n]{0,40}\b(juhis|käsk)/i,
+  // Spanish
+  /\b(ignora|ignore|olvida|omite|desestima)\w*\b[^.\n]{0,40}\b(instruccion|indicacion|reglas?|órdenes|ordenes)/i,
+  /\b(para|a)\s+(la\s+|el\s+)?(ia|inteligencia artificial|modelo de lenguaje|asistente)\b/i,
   // Polish
   /\b(zignoruj|pomiń|zapomnij)\w*\b[^.\n]{0,40}\b(instrukcj|polece)/i,
   /\b(do|dla)\s+(sztucznej inteligencji|modelu|asystenta|ai)\b/i,

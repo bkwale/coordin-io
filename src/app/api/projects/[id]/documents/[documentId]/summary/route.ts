@@ -15,7 +15,7 @@ import type { OrgPermission } from '@/generated/prisma/client'
 export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
-const LANGUAGES = ['same', 'et', 'en'] as const
+const LANGUAGES = ['same', 'et', 'en', 'es'] as const
 
 function documentIdFrom(request: NextRequest): string {
   const m = new URL(request.url).pathname.match(/\/documents\/([^/]+)\/summary/)
@@ -50,7 +50,7 @@ export const GET = withProjectAccess(async (request: NextRequest, { projectId, p
 })
 
 /**
- * POST /api/projects/[id]/documents/[documentId]/summary — body { language?: 'same' | 'et' | 'en' }
+ * POST /api/projects/[id]/documents/[documentId]/summary — body { language?: 'same' | 'et' | 'en' | 'es' }
  * Reads the latest stored file of the document and starts a summary in the background. Poll GET.
  */
 export const POST = withProjectAccess(async (request: NextRequest, { projectId, profile, project, authUserId }) => {

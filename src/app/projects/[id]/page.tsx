@@ -233,6 +233,7 @@ const CLIENT_TYPE_LABELS: Record<string, string> = {
 
 const FRAMEWORK_LABELS: Record<string, string> = {
   EVS_932: 'Estonian design stages (EVS 932)',
+  ES_PROYECTO: 'Spanish project phases (proyecto básico / de ejecución)',
   RIBA: 'RIBA',
   NIGERIAN_CWA: 'Nigerian CWA',
   INTERNATIONAL: 'International',
@@ -377,11 +378,11 @@ export default function ProjectDashboard() {
   const locationStr = locationParts.length > 0 ? locationParts.join(', ') : project.location || 'Not provided'
 
   // Compliance badges
-  // BRPD and CDM are UK duties: never badge them on an Estonian project (its duties are on the Regulatory card below)
+  // BRPD and CDM are UK duties: never badge them on an Estonian or Spanish project (its duties are on the Regulatory card below)
   const projectCountry = countryCode(project.jurisdiction) ?? countryCode(project.siteCountry)
   const complianceBadges: string[] = []
-  if (project.isBRPD && projectCountry !== 'EE') complianceBadges.push('BRPD')
-  if (project.isCDM && projectCountry !== 'EE') complianceBadges.push('CDM')
+  if (project.isBRPD && projectCountry !== 'EE' && projectCountry !== 'ES') complianceBadges.push('BRPD')
+  if (project.isCDM && projectCountry !== 'EE' && projectCountry !== 'ES') complianceBadges.push('CDM')
   if (project.complianceFrameworks) {
     project.complianceFrameworks.split(',').forEach(f => {
       const trimmed = f.trim()

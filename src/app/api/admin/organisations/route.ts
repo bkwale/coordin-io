@@ -40,7 +40,7 @@ export const POST = withSuperAdmin(async (request: NextRequest) => {
   // The firm's country sets its defaults (currency, time zone); currency can still be chosen
   const country = countryCode(typeof body.country === 'string' ? body.country : null)
   const defaultCurrency = ['EUR', 'GBP', 'NGN', 'USD'].includes(body.defaultCurrency) ? body.defaultCurrency : (currencyForCountry(country) ?? 'EUR')
-  const settings = country ? { country, regional: { timezone: COUNTRIES[country].timezone, dateFormat: 'DD/MM/YYYY', numberFormat: country === 'EE' ? 'et-EE' : 'en-GB', weekStart: 'monday', language: 'en' } } : {}
+  const settings = country ? { country, regional: { timezone: COUNTRIES[country].timezone, dateFormat: 'DD/MM/YYYY', numberFormat: country === 'EE' ? 'et-EE' : country === 'ES' ? 'es-ES' : 'en-GB', weekStart: 'monday', language: 'en' } } : {}
 
   if (!name || !slug) {
     return NextResponse.json(

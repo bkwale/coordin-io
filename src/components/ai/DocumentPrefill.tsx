@@ -37,13 +37,15 @@ export function DocumentPrefill({ projectId, jurisdiction = 'EE', onApplyValues,
 }) {
   const [open, setOpen] = useState(false)
   const official: Kind = jurisdiction === 'GB' ? 'decision_notice' : 'planning_conditions'
-  const [kind, setKind] = useState<Kind>(official)
+  // Spain: no licence reader yet, so only the client brief is offered
+  const briefOnly = jurisdiction === 'ES'
+  const [kind, setKind] = useState<Kind>(briefOnly ? 'brief' : official)
   const firstOfficial = useRef(official)
   useEffect(() => {
-    setKind((k) => (k === 'brief' ? k : official))
+    setKind((k) => (k === 'brief' || briefOnly ? 'brief' : official))
     // A run read under the other country's rules is not relevant any more
     if (firstOfficial.current !== official) { firstOfficial.current = official; if (pollRef.current) clearInterval(pollRef.current); pollRef.current = null; setRun(null); setBusy(false); onPending(null) }
-  }, [official]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [official, briefOnly]) // eslint-disable-line react-hooks/exhaustive-deps
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [run, setRun] = useState<Run | null>(null)
@@ -179,7 +181,7 @@ export function DocumentPrefill({ projectId, jurisdiction = 'EE', onApplyValues,
       {!run && (
         <>
           <div className="flex gap-1 p-0.5 rounded-md bg-surface-100 text-[11px]">
-            {([[official, official === 'decision_notice' ? 'Planning decision notice' : 'Planning conditions (PT)'], ['brief', 'Client brief']] as const).map(([k, label]) => (
+            {([[official, official === 'decision_notice' ? 'Planning decision notice' : 'Planning conditions (PT)'], ['brief', 'Client brief']] as const).filter(([k]) => !briefOnly || k === 'brief').map(([k, label]) => (
               <button key={k} type="button" disabled={busy} onClick={() => setKind(k)} className={cn('flex-1 px-2 py-1 rounded', kind === k ? 'bg-white shadow-sm text-ink-900 font-medium' : 'text-ink-500 hover:text-ink-700')}>{label}</button>
             ))}
           </div>

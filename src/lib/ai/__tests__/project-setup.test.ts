@@ -410,3 +410,54 @@ describe('brief figures: a threshold in a rule is not a fact about the building'
     expect(guardBriefFigures(m, ['kuni 2 korrust'])).toBe(m)
   })
 })
+
+describe('Spanish briefs: the same guard in Spanish wording', () => {
+  it('thresholds, ranges and plain statements', () => {
+    expect(readFigure('el edificio tendrá 24 viviendas', 24)).toBe('stated')
+    expect(readFigure('superficie construida de 3.450 m²', 3450)).toBe('stated')
+    expect(readFigure('edificios de más de 28 m de altura de evacuación', 28)).toBe('threshold')
+    expect(readFigure('al menos 12 plazas de aparcamiento', 12)).toBe('threshold')
+    expect(readFigure('hasta 5 plantas', 5)).toBe('threshold')
+    expect(readFigure('superficie igual o superior a 1.000 m²', 1000)).toBe('threshold')
+    expect(readFigure('50 viviendas o más', 50)).toBe('threshold')
+    expect(readFigure('entre 150 y 180 m²', 180)).toBe('range')
+    expect(readFigure('de 2 a 4 plantas', 4)).toBe('range')
+    expect(readFigure('unos 2.000 m² construidos', 2000)).toBe('unclear')
+    expect(readFigure('edificio de tres plantas', 3)).toBe('stated')
+    expect(readFigure('edificio de varias plantas', 3)).toBe('not_in_quote')
+  })
+})
+
+import { resolveLanguage } from '@/lib/ai/summary-core'
+import { parseDocumentDate } from '@/lib/ai/summary-dates'
+import { maskPersonalData } from '@/lib/ai/pii-mask'
+describe('Spanish documents', () => {
+  const es = 'El promotor deberá presentar el proyecto de ejecución visado antes del inicio de las obras. La dirección facultativa será la responsable de que la obra se ejecute según el proyecto y con las condiciones de la licencia. Para cada una de las partidas se levantará acta entre las partes cuando proceda, sobre la base de las mediciones. '.repeat(3)
+  const en = 'The contractor shall submit the drawings to the architect for approval and is not to proceed with the works until this is given. '.repeat(4)
+  const et = 'Töövõtja peab esitama joonised ning ei tohi alustada töid enne kui see on kinnitatud ja mis tuleb kooskõlastada. '.repeat(5)
+  it('a Spanish document is summarised in Spanish; English and Estonian ones are unchanged', () => {
+    expect(resolveLanguage('same', [es])).toBe('es')
+    expect(resolveLanguage('same', [en])).toBe('en')
+    expect(resolveLanguage('same', [et])).toBe('et')
+  })
+  it('a chosen language still wins, and a mixed text is left to the model', () => {
+    expect(resolveLanguage('en', [es])).toBe('en')
+    expect(resolveLanguage('same', ['el los las del que por para con una '.repeat(10), 'the and of is to shall with for be '.repeat(10)])).toBe('same')
+  })
+  it('reads Spanish dates as written, and nothing vague', () => {
+    expect(parseDocumentDate('4 de diciembre de 2026')).toBe('2026-12-04')
+    expect(parseDocumentDate('15 de enero del 2027')).toBe('2027-01-15')
+    expect(parseDocumentDate('15/01/2027')).toBe('2027-01-15')
+    expect(parseDocumentDate('31 de febrero de 2027')).toBeNull()
+    expect(parseDocumentDate('antes del 4 de diciembre de 2026')).toBe('2026-12-04')
+    expect(parseDocumentDate('by 4 Dec 2026')).toBe('2026-12-04')
+    expect(parseDocumentDate('hiljemalt 4. detsember 2026')).toBe('2026-12-04')
+    expect(parseDocumentDate('de inmediato')).toBeNull()
+    expect(parseDocumentDate('en el plazo de 15 días')).toBeNull()
+    expect(parseDocumentDate('antes del inicio de las obras')).toBeNull()
+  })
+  it('masks a Spanish DNI or NIE with a valid check letter, and leaves look-alike references alone', () => {
+    expect(maskPersonalData('Promotor: Juan Pérez, DNI 12345678Z, y Ana, NIE X1234567L.')).toEqual({ text: 'Promotor: Juan Pérez, DNI [id-code], y Ana, NIE [id-code].', masked: 2 })
+    expect(maskPersonalData('Expediente 12345678A y plano 87654321B').masked).toBe(0) // wrong check letters: not identity numbers
+  })
+})

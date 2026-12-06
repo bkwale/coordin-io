@@ -95,8 +95,8 @@ const PROJECT_TABS: TabDef[] = [
     routes: ['/regulatory', '/brpd', '/brpd/changelog', '/building-regs', '/design-risks'],
     subTabs: [
       { label: 'Regulatory', href: '/regulatory' },
-      { label: 'BRPD', href: '/brpd', hideIn: ['EE'] },
-      { label: 'Building Regs', href: '/building-regs', hideIn: ['EE'] },
+      { label: 'BRPD', href: '/brpd', hideIn: ['EE', 'ES'] },
+      { label: 'Building Regs', href: '/building-regs', hideIn: ['EE', 'ES'] },
       { label: 'Design Risks', href: '/design-risks' },
     ],
   },

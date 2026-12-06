@@ -39,6 +39,16 @@ export const ProjectParametersSchema = z.object({
   boundaryWork: z.boolean().optional(),
   cilChargingArea: z.boolean().optional(),
   radonAffectedArea: z.boolean().optional(),
+  esUse: z.enum(['administrativo', 'comercial', 'publica_concurrencia', 'residencial_publico', 'docente', 'vivienda', 'aparcamiento']).optional(),
+  evacuationHeight: z.number().min(0).max(500).optional(),
+  occupancy: z.number().int().min(0).max(1_000_000).optional(),
+  hotelRooms: z.number().int().min(0).max(100_000).optional(),
+  salesArea: z.number().min(0).max(1_000_000).optional(),
+  upperUsefulArea: z.number().min(0).max(1_000_000).optional(),
+  fullRenovation: z.boolean().optional(),
+  envelopeOver25: z.boolean().optional(),
+  dhwLitresPerDay: z.number().min(0).max(10_000_000).optional(),
+  esRadonZone: z.enum(['none', 'I', 'II']).optional(),
 })
 
 export type ProjectParametersInput = z.infer<typeof ProjectParametersSchema>

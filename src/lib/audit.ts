@@ -444,6 +444,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'ai.summary_tasks_created': 'Created tasks from an AI document summary',
   'ai.risk_brief_run': 'Wrote a risk brief with AI',
   'risk.dismissed': 'Set aside a risk flag',
+  'holiday.calendar_loaded': 'Added an official holiday calendar',
   'risk.settings_updated': 'Changed the risk settings',
   'risk.restored': 'Brought back a risk flag',
   'project.ehr_linked': 'Linked Ehitisregister building',

@@ -238,14 +238,14 @@ const NUMERIC_BRIEF_KEYS = ['grossFloorArea', 'height', 'storeys', 'apartments',
 const BRIEF_KEY_LABEL: Record<string, string> = { grossFloorArea: 'Floor area', height: 'Height', storeys: 'Storeys', apartments: 'Apartments', parkingSpaces: 'Parking spaces' }
 
 /** Words and signs that turn the number after them into a limit or a condition ("≥ 1,200 m²", "at least 3 flats", "kuni 2 korrust"). */
-const BEFORE_LIMIT = /(≥|≤|>=|<=|>|<|\\geq?|\\leq?|\bat least|\bminimum(?: of)?|\bmin\.?|\bup to|\bmaximum(?: of)?|\bmax\.?|\bmore than|\babove|\bbelow|\bfewer than|\bless than|\bnot more than|\bno more than|\bexceed(?:s|ing)?|\bvähemalt|\bkuni|\büle|\balates|\balla|\bmitte rohkem kui|\bmitte vähem kui|\benam kui|\brohkem kui)[\s$\\{(]*$/i
+const BEFORE_LIMIT = /(≥|≤|>=|<=|>|<|\\geq?|\\leq?|\bat least|\bminimum(?: of)?|\bmin\.?|\bup to|\bmaximum(?: of)?|\bmax\.?|\bmore than|\babove|\bbelow|\bfewer than|\bless than|\bnot more than|\bno more than|\bexceed(?:s|ing)?|\bvähemalt|\bkuni|\büle|\balates|\balla|\bmitte rohkem kui|\bmitte vähem kui|\benam kui|\brohkem kui|\bal menos|\bcomo mínimo|\bmínimo(?: de)?|\bhasta|\bmáximo(?: de)?|\bcomo máximo|\bmás de|\bmenos de|\bsuperior(?:es)? a|\binferior(?:es)? a|\bigual o superior a|\bigual o inferior a|\ba partir de|\bno más de|\bno menos de|\bexced\w+(?: de| los| las)?|\bsuper\w+(?: los| las)?)[\s$\\{(]*$/i
 /** Words that often mark a limit but also appear in plain statements ("spread over 5 storeys"): the figure is kept, never pre-ticked. */
-const BEFORE_UNCLEAR = /(\bover|\bunder|\bfrom|\babout|\baround|\bapprox(?:\.|imately)?|\bca\.?|\bumbes|\bligikaudu)[\s$\\{(]*$/i
+const BEFORE_UNCLEAR = /(\bover|\bunder|\bfrom|\babout|\baround|\bapprox(?:\.|imately)?|\bca\.?|\bumbes|\bligikaudu|\baprox(?:\.|imadamente)?|\bunos|\bunas|\balrededor de|\bcerca de|\bentre)[\s$\\{(]*$/i
 /** Small numbers written as words in the quote ("kahekorruseline", "two-storey"). */
-const NUMBER_WORD: Record<number, RegExp> = { 1: /\b(one|single|ühe|üks)/i, 2: /\b(two|kahe|kaks)/i, 3: /\b(three|kolme|kolm)/i, 4: /\b(four|nelja|neli)/i, 5: /\b(five|viie|viis)/i, 6: /\b(six|kuue|kuus)/i, 7: /\b(seven|seitsme|seitse)/i, 8: /\b(eight|kaheksa)/i, 9: /\b(nine|üheksa)/i, 10: /\b(ten|kümne|kümme)/i }
-const AFTER_LIMIT = /^[\s$})]*(?:\+|(?:[\p{L}\d²/.-]+\s+){0,3}?(?:or more|or above|and above|and over|or fewer|or less|või enam|või rohkem|ja enam|ja rohkem))/iu
-const RANGE_BEFORE = /\d\s*(?:–|—|-|\bto\b|\bkuni\b)\s*$/i
-const RANGE_AFTER = /^\s*(?:–|—|-|\bto\b|\bkuni\b)\s*\d/i
+const NUMBER_WORD: Record<number, RegExp> = { 1: /\b(one|single|ühe|üks|una sola|una única|un solo|un único)/i, 2: /\b(two|kahe|kaks|dos\b)/i, 3: /\b(three|kolme|kolm|tres\b)/i, 4: /\b(four|nelja|neli|cuatro\b)/i, 5: /\b(five|viie|viis|cinco\b)/i, 6: /\b(six|kuue|kuus|seis\b)/i, 7: /\b(seven|seitsme|seitse|siete\b)/i, 8: /\b(eight|kaheksa|ocho\b)/i, 9: /\b(nine|üheksa|nueve\b)/i, 10: /\b(ten|kümne|kümme|diez\b)/i }
+const AFTER_LIMIT = /^[\s$})]*(?:\+|(?:[\p{L}\d²/.-]+\s+){0,3}?(?:or more|or above|and above|and over|or fewer|or less|või enam|või rohkem|ja enam|ja rohkem|o más|o superior|o mayor|o menos|o inferior|en adelante))/iu
+const RANGE_BEFORE = /\d\s*(?:–|—|-|\bto\b|\bkuni\b|\ba\b|\by\b)\s*$/i
+const RANGE_AFTER = /^\s*(?:–|—|-|\bto\b|\bkuni\b|\ba\b|\by\b)\s*\d/i
 
 /** Every place a number is written in a text, allowing "1,200", "1 200" and "1200", and "6,5" for 6.5. */
 function occurrences(text: string, value: number): Array<[number, number]> {

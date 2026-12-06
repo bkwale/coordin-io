@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 
-export interface FirmRegion { country: 'EE' | 'GB' | 'NG' | null; currency: 'EUR' | 'GBP' | 'NGN' | 'USD'; vatRate: number | null; timezone: string | null; jurisdiction: 'EE' | 'GB' | null }
+export interface FirmRegion { country: 'EE' | 'GB' | 'ES' | 'NG' | null; currency: 'EUR' | 'GBP' | 'NGN' | 'USD'; vatRate: number | null; timezone: string | null; jurisdiction: 'EE' | 'GB' | null }
 
 /** The firm's country defaults (currency, VAT, time zone). null until loaded. */
 export function useFirmRegion(): FirmRegion | null {
