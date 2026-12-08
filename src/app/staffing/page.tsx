@@ -951,11 +951,12 @@ export default function StaffingPage() {
           <div className="bg-white rounded-xl border border-ink-100 p-4">
             <p className="text-[11px] text-ink-400 uppercase tracking-wide">Team capacity</p>
             <p className="text-[18px] font-semibold text-ink-900 mt-1">{metrics.totalCapacityHours}h</p>
-            <p className="text-[11px] text-ink-400">{metrics.activeEmployees} people x 40h</p>
+            <p className="text-[11px] text-ink-400">This week · {Math.round(metrics.totalCapacityHours / 40)} people x 40h</p>
           </div>
           <div className="bg-white rounded-xl border border-ink-100 p-4">
             <p className="text-[11px] text-ink-400 uppercase tracking-wide">Allocated</p>
             <p className="text-[18px] font-semibold text-ink-900 mt-1">{metrics.totalAllocatedHours}h</p>
+            <p className="text-[11px] text-ink-400">This week</p>
           </div>
           <div className="bg-white rounded-xl border border-ink-100 p-4">
             <p className="text-[11px] text-ink-400 uppercase tracking-wide">Over-allocated</p>

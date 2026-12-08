@@ -86,7 +86,8 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
   // Also return the team member list for the calendar
   const teamMembersWhere: Record<string, unknown> = {
     organisationId: profile.organisationId,
-    status: 'ACTIVE' as const,
+    // Staff still onboarding are working and take leave too (Ayo, 8 Dec: Muhammed's leave missing)
+    status: { in: ['ACTIVE', 'ONBOARDING'] as ('ACTIVE' | 'ONBOARDING')[] },
   }
   if (!isAdmin && !isHR) {
     teamMembersWhere.managerId = profile.id

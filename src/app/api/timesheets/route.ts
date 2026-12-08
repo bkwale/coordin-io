@@ -32,7 +32,7 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
       where: {
         managerId: profile.id,
         organisationId: profile.organisationId,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'ONBOARDING'] },
       },
       select: { id: true },
     })

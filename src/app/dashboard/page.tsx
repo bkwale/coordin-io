@@ -13,7 +13,7 @@ interface DashboardData {
   profile: { fullName: string; jobTitle: string | null; status: string; organisationName: string }
   projects: {
     id: string; name: string; code: string; stage: string;
-    healthStatus: string; myTaskCount: number; overdueTaskCount: number; inReviewTaskCount: number
+    healthStatus: string; effectiveHealth?: string; myTaskCount: number; overdueTaskCount: number; inReviewTaskCount: number
   }[]
   urgentTasks: {
     id: string; title: string; projectId: string; projectName: string;
@@ -102,7 +102,10 @@ export default function DashboardPage() {
   }
 
   const { profile, projects, stats } = data
-  const atRiskProjects = projects.filter(p => p.healthStatus === 'RED' || p.healthStatus === 'AMBER')
+  // Use the health worked out from live tasks, compliance and snags, not only the stored flag,
+  // so a project with overdue work is not shown as healthy
+  const healthOf = (p: { healthStatus: string; effectiveHealth?: string }) => p.effectiveHealth ?? p.healthStatus
+  const atRiskProjects = projects.filter(p => healthOf(p) === 'RED' || healthOf(p) === 'AMBER')
 
   return (
     <div className="space-y-8">
@@ -237,7 +240,7 @@ export default function DashboardPage() {
           <div className="bg-white rounded-xl border border-ink-100 divide-y divide-ink-50">
             {atRiskProjects.map(p => (
               <Link key={p.id} href={`/projects/${p.id}`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-surface-50 transition-colors">
-                <span className={cn('w-2.5 h-2.5 rounded-full shrink-0', HEALTH_COLORS[p.healthStatus] || 'bg-ink-200')} />
+                <span className={cn('w-2.5 h-2.5 rounded-full shrink-0', HEALTH_COLORS[healthOf(p)] || 'bg-ink-200')} />
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-medium text-ink-900 truncate">{p.name}</p>
                   <p className="text-[11px] text-ink-400">{p.code} · {p.overdueTaskCount} overdue</p>
@@ -273,11 +276,11 @@ export default function DashboardPage() {
                     <p className="text-[14px] font-semibold text-ink-900 truncate">{p.name}</p>
                     <p className="text-[11px] text-ink-400 mt-0.5">{p.code}</p>
                   </div>
-                  <span className={cn('w-2.5 h-2.5 rounded-full shrink-0 mt-1', HEALTH_COLORS[p.healthStatus] || 'bg-ink-200')} />
+                  <span className={cn('w-2.5 h-2.5 rounded-full shrink-0 mt-1', HEALTH_COLORS[healthOf(p)] || 'bg-ink-200')} />
                 </div>
                 <p className="text-[11px] text-ink-400 mb-4">Stage: <span className="text-ink-600 font-medium">{p.stage.replace(/_/g, ' ')}</span></p>
                 <div className="flex items-center gap-4 text-[11px]">
-                  <span className="text-ink-500"><span className="font-semibold text-ink-700">{p.myTaskCount}</span> tasks</span>
+                  <span className="text-ink-500"><span className="font-semibold text-ink-700">{p.myTaskCount}</span> mine</span>
                   {p.overdueTaskCount > 0 && <span className="text-red-600 font-medium">{p.overdueTaskCount} overdue</span>}
                   {p.inReviewTaskCount > 0 && <span className="text-amber-600 font-medium">{p.inReviewTaskCount} to review</span>}
                 </div>

@@ -71,7 +71,8 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
     approvedLeave = await modulesPrisma.leaveRequest.findMany({
       where: {
         profile: { organisationId: profile.organisationId },
-        status: 'APPROVED',
+        // Any approval stage counts as away for planning
+        status: { in: ['APPROVED', 'HR_APPROVED', 'LINE_MANAGER_APPROVED'] },
         startDate: { lte: weekEnd },
         endDate: { gte: weekStart },
         ...(profileIdFilter ? { profileId: profileIdFilter } : {}),
@@ -94,7 +95,7 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
   const activeEmployees = await modulesPrisma.profile.findMany({
     where: {
       organisationId: profile.organisationId,
-      status: 'ACTIVE',
+      status: { in: ['ACTIVE', 'ONBOARDING'] },
       ...(profileIdFilter ? { id: profileIdFilter } : {}),
     },
     select: {

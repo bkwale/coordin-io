@@ -52,6 +52,7 @@ async function fetchDashboard(profile: any) {
         },
     include: {
       tasks: {
+        where: { archivedAt: null },
         select: {
           id: true,
           ownerId: true,

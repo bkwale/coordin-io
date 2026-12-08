@@ -1464,32 +1464,36 @@ export default function TimesheetsPage() {
             </div>
           </div>
 
-          {/* Team summary cards */}
+          {/* Team summary cards. "Awaiting review" counts every week, not just the one on screen,
+              so a manager opening the tab on a new Monday still sees what is waiting (Ayo, 8 Dec) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-white rounded-xl border border-ink-100 p-4">
+              <p className="text-[12px] text-ink-400">Awaiting your review</p>
+              <p className="text-[22px] font-semibold text-amber-600 mt-1">
+                {teamLoading ? '--' : teamWeeks.filter(w => w.status === 'SUBMITTED').length}
+              </p>
+              <p className="text-[11px] text-ink-300 mt-0.5">All weeks</p>
+            </div>
+            <div className="bg-white rounded-xl border border-ink-100 p-4">
+              <p className="text-[12px] text-ink-400">Changes requested</p>
+              <p className="text-[22px] font-semibold text-red-600 mt-1">
+                {teamLoading ? '--' : teamWeeks.filter(w => w.status === 'CHANGES_REQUIRED').length}
+              </p>
+              <p className="text-[11px] text-ink-300 mt-0.5">All weeks</p>
+            </div>
             <div className="bg-white rounded-xl border border-ink-100 p-4">
               <p className="text-[12px] text-ink-400">Submitted</p>
               <p className="text-[22px] font-semibold text-blue-600 mt-1">
                 {teamWeeksThisWeek.filter(w => w.status === 'SUBMITTED').length}
               </p>
+              <p className="text-[11px] text-ink-300 mt-0.5">Week shown above</p>
             </div>
             <div className="bg-white rounded-xl border border-ink-100 p-4">
               <p className="text-[12px] text-ink-400">Approved</p>
               <p className="text-[22px] font-semibold text-emerald-600 mt-1">
                 {teamWeeksThisWeek.filter(w => w.status === 'APPROVED' || w.status === 'LOCKED').length}
               </p>
-            </div>
-            <div className="bg-white rounded-xl border border-ink-100 p-4">
-              <p className="text-[12px] text-ink-400">Missing</p>
-              <p className="text-[22px] font-semibold text-red-600 mt-1">
-                {teamLoading ? '--' : Math.max(0, teamWeeks.length > 0 ? 0 : 0)}
-              </p>
-              <p className="text-[11px] text-ink-300 mt-0.5">Not yet created</p>
-            </div>
-            <div className="bg-white rounded-xl border border-ink-100 p-4">
-              <p className="text-[12px] text-ink-400">Pending review</p>
-              <p className="text-[22px] font-semibold text-amber-600 mt-1">
-                {teamWeeksThisWeek.filter(w => w.status === 'SUBMITTED' || w.status === 'CHANGES_REQUIRED').length}
-              </p>
+              <p className="text-[11px] text-ink-300 mt-0.5">Week shown above</p>
             </div>
           </div>
 
