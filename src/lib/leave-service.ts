@@ -78,8 +78,10 @@ export async function updateLeaveWithBalance(
         data: updateData,
         include: includeRelations,
       })
-      await tx.leaveBalance.update({
-        where: { profileId_year: { profileId: leaveRequest.profileId, year } },
+      // updateMany, not update: if no balance row exists for that year (leave imported or
+      // approved outside the normal flow), cancelling must still work rather than fail
+      await tx.leaveBalance.updateMany({
+        where: { profileId: leaveRequest.profileId, year, used: { gte: leaveRequest.days } },
         data: { used: { decrement: leaveRequest.days } },
       })
       // Reset availability only if no other current approved leave
