@@ -866,7 +866,15 @@ describe('Smoke Workflows', () => {
       seedLeave({ status: 'APPROVED' })
       const res = await patchLeave('CANCELLED')
       expect(res.status).toBe(200)
-      expect(ctx.prisma.leaveBalance.update).toHaveBeenCalledWith(expect.objectContaining({ data: { used: { decrement: 3 } } }))
+      expect(ctx.prisma.leaveBalance.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { used: { decrement: 3 } } }))
+    })
+
+    it('cancelling approved leave still works when there is no balance row for that year', async () => {
+      ctx.profileRef.current = createMockProfile({ id: 'profile-1' })
+      seedLeave({ status: 'APPROVED' })
+      ctx.prisma.leaveBalance.update.mockRejectedValueOnce(new Error('Record to update not found'))
+      ctx.prisma.leaveBalance.updateMany.mockResolvedValueOnce({ count: 0 })
+      expect((await patchLeave('CANCELLED')).status).toBe(200)
     })
 
     it('the requester cannot cancel leave that has already started', async () => {
