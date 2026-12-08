@@ -94,7 +94,7 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
   const activeEmployees = await modulesPrisma.profile.findMany({
     where: {
       organisationId: profile.organisationId,
-      status: 'ACTIVE',
+      status: { in: ['ACTIVE', 'ONBOARDING'] },
       ...(profileIdFilter ? { id: profileIdFilter } : {}),
     },
     select: {
