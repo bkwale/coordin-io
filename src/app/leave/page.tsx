@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import { localDayKey } from '@/lib/date-keys'
 import {
   CalendarDays, Plus, Loader2, AlertTriangle, RefreshCw,
   X, Check, Clock, Ban, ArrowRight, ChevronLeft, ChevronRight,
@@ -1237,7 +1238,10 @@ function TeamCalendarTab(props: TeamCalendarTabProps) {
             {week.map((cell, di) => {
               const isToday = cell.date.getTime() === today.getTime()
               const isWeekend = cell.date.getDay() === 0 || cell.date.getDay() === 6
-              const dateKey = cell.date.toISOString().substring(0, 10)
+              // Key the cell by its local calendar date. toISOString() would shift a
+              // local-midnight date back a day in Lagos (UTC+1), so a blackout ending on
+              // the 3rd showed on the 4th (Ayo, 8 Dec)
+              const dateKey = localDayKey(cell.date)
               const holidayNames = cell.isCurrentMonth ? (holidayMap.get(dateKey) || []) : []
               const isHoliday = holidayNames.length > 0
               const leaveOnDay = cell.isCurrentMonth && !isWeekend && !isHoliday ? getLeaveForDate(cell.date) : []

@@ -30,6 +30,7 @@ interface DashboardStats {
   overdueTasks: number
   inReviewTasks: number
   completedThisWeek: number
+  dueThisWeek?: number
 }
 
 interface ProjectSummary {
@@ -1504,12 +1505,13 @@ export default function MyWorkPage() {
   // ── Compute summary stats ───────────────────────────────
 
   const summaryStats = useMemo(() => {
-    if (!dashboardData) return { totalItems: 0, overdue: 0, pendingApprovals: 0, upcomingDeadlines: 0 }
+    if (!dashboardData) return { totalItems: 0, overdue: 0, pendingApprovals: 0, upcomingDeadlines: 0, completedThisWeek: 0 }
     const { stats } = dashboardData
     const now = new Date()
     const nextWeek = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
 
-    const upcomingDeadlines = dashboardData.urgentTasks.filter((t) => {
+    // Counted on the server across all your open tasks (the urgent list only holds some)
+    const upcomingDeadlines = stats.dueThisWeek ?? dashboardData.urgentTasks.filter((t) => {
       if (!t.dueDate) return false
       const d = new Date(t.dueDate)
       return d >= now && d <= nextWeek
@@ -1520,6 +1522,7 @@ export default function MyWorkPage() {
       overdue: stats.overdueTasks,
       pendingApprovals: stats.inReviewTasks + (approvalsLoaded ? approvals.length : 0),
       upcomingDeadlines,
+      completedThisWeek: stats.completedThisWeek ?? 0,
     }
   }, [dashboardData, leaveLoaded, leaveRequests, expensesLoaded, expenses, approvalsLoaded, approvals])
 
@@ -1601,7 +1604,7 @@ export default function MyWorkPage() {
       </div>
 
       {/* ── Summary stat cards ─────────────────────────── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <StatCard
           label="Total items"
           value={summaryStats.totalItems}
@@ -1625,6 +1628,12 @@ export default function MyWorkPage() {
           value={summaryStats.upcomingDeadlines}
           icon={Calendar}
           accent="bg-violet-50 text-violet-600"
+        />
+        <StatCard
+          label={summaryStats.completedThisWeek > 0 ? 'Done this week · nice work' : 'Done this week'}
+          value={summaryStats.completedThisWeek}
+          icon={CheckCircle2}
+          accent={summaryStats.completedThisWeek > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-ink-50 text-ink-400'}
         />
       </div>
 
