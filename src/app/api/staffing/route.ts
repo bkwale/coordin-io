@@ -187,9 +187,10 @@ async function fetchStaffingDashboard(
 
   if (showUtilisation) {
     const now = new Date()
-    const weekStart = new Date(now)
-    weekStart.setDate(now.getDate() - now.getDay() + 1)
-    weekStart.setHours(0, 0, 0, 0)
+    // Monday of the current week (on a Sunday, the Monday just gone)
+    const weekStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+    const dow = weekStart.getUTCDay()
+    weekStart.setUTCDate(weekStart.getUTCDate() - (dow === 0 ? 6 : dow - 1))
 
     let currentAllocations: { profileId: string; _sum: { hoursAllocated: number | null } }[] = []
     try {
@@ -209,9 +210,12 @@ async function fetchStaffingDashboard(
     }
 
     const standardWeeklyHours = 40
-    totalCapacityHours = activeEmployees.length * standardWeeklyHours
+    // Capacity covers everyone working, including staff still onboarding,
+    // so it matches the people shown on the Resource Plan grid
+    const workingStaff = allProfiles.filter((p) => p.status === 'ACTIVE' || p.status === 'ONBOARDING')
+    totalCapacityHours = workingStaff.length * standardWeeklyHours
 
-    for (const emp of activeEmployees) {
+    for (const emp of workingStaff) {
       const allocated = allocatedMap.get(emp.id) ?? 0
       totalAllocatedHours += allocated
       if (allocated > standardWeeklyHours) overAllocated++
