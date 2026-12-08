@@ -118,10 +118,25 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
     orderBy: { date: 'asc' },
   })
 
+  // Blackout dates (no leave allowed) are shown on the calendar like closures, one entry per day in the month
+  const blackouts = await prisma.blackoutDate.findMany({
+    where: { organisationId: profile.organisationId, startDate: { lte: endOfMonth }, endDate: { gte: startOfMonth } },
+    select: { id: true, name: true, startDate: true, endDate: true },
+  })
+  const blackoutDays = blackouts.flatMap((b: { id: string; name: string; startDate: Date; endDate: Date }) => {
+    const days: { id: string; name: string; date: string; country: string; isRecurring: boolean; officeId: null; office: null; kind: 'BLACKOUT' }[] = []
+    const from = new Date(Math.max(b.startDate.getTime(), startOfMonth.getTime()))
+    const to = new Date(Math.min(b.endDate.getTime(), endOfMonth.getTime()))
+    for (let d = new Date(Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())); d <= to; d = new Date(d.getTime() + 86_400_000)) {
+      days.push({ id: `${b.id}:${d.toISOString().slice(0, 10)}`, name: `Blackout: ${b.name}`, date: d.toISOString(), country: '', isRecurring: false, officeId: null, office: null, kind: 'BLACKOUT' })
+    }
+    return days
+  })
+
   return success({
     teamLeave,
     teamMembers,
-    holidays,
+    holidays: [...holidays, ...blackoutDays],
     month,
     year,
   })

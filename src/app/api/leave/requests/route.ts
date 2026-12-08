@@ -57,10 +57,17 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
   } else if (role === 'approver') {
     // Manager sees requests assigned to them for approval
     // PRD S20: includes SUBMITTED, LINE_MANAGER_APPROVED for multi-stage
-    where = {
-      approverId: profile.id,
-      status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'LINE_MANAGER_APPROVED'] },
-    }
+    const pending = { in: ['SUBMITTED', 'UNDER_REVIEW', 'LINE_MANAGER_APPROVED'] }
+    where = ['ADMIN', 'OWNER'].includes(profile.orgPermission as string)
+      ? {
+          status: pending,
+          OR: [
+            { approverId: profile.id },
+            // Nobody to approve it (the requester has no line manager): owners and admins pick it up
+            { approverId: null, profile: { organisationId: profile.organisationId }, profileId: { not: profile.id } },
+          ],
+        }
+      : { approverId: profile.id, status: pending }
   } else {
     // Default: own requests
     where = {

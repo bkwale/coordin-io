@@ -20,6 +20,7 @@ export const NOTIFICATION_EVENTS = {
   TASK_ASSIGNED: 'task.assigned',
   TASK_STATUS_CHANGED: 'task.status_changed',
   TASK_OVERDUE: 'task.overdue',
+  TASK_DUE: 'task.due',
   TASK_COMMENT: 'task.comment',
 
   // Documents
@@ -76,6 +77,7 @@ export type NotificationEvent = typeof NOTIFICATION_EVENTS[keyof typeof NOTIFICA
 
 const EMAIL_EVENTS: Set<NotificationEvent> = new Set([
   NOTIFICATION_EVENTS.TASK_ASSIGNED,
+  NOTIFICATION_EVENTS.TASK_DUE,
   NOTIFICATION_EVENTS.DOCUMENT_REVIEW_REQUESTED,
   NOTIFICATION_EVENTS.LEAVE_REQUESTED,
   NOTIFICATION_EVENTS.LEAVE_DECISION,
