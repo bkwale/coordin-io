@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import { utcMondayOf } from '@/lib/date-keys'
 import Link from 'next/link'
 import {
   Users, AlertTriangle, RefreshCw, Briefcase, UserCheck, BarChart3,
@@ -192,14 +193,8 @@ function daysUntil(iso: string): number {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
 }
 
-function getMonday(date: Date): Date {
-  const d = new Date(date)
-  const day = d.getDay()
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1)
-  d.setDate(diff)
-  d.setHours(0, 0, 0, 0)
-  return d
-}
+// Monday at UTC midnight, the same in every time zone (see lib/date-keys)
+const getMonday = utcMondayOf
 
 function formatWeek(iso: string): string {
   const d = new Date(iso)
@@ -365,7 +360,7 @@ export default function StaffingPage() {
       const monday = getMonday(new Date())
       // Show the last two weeks plus this week and next, so logged timesheet
       // hours are visible alongside planned hours (Ayo, 8 Dec)
-      monday.setDate(monday.getDate() + weekOffset * 7 - 14)
+      monday.setUTCDate(monday.getUTCDate() + weekOffset * 7 - 14)
       const mondayStr = monday.toISOString().split('T')[0]
       const res = await fetch(`/api/staffing/allocations?weekStarting=${mondayStr}&weeks=4`)
       if (!res.ok) throw new Error('Failed to load allocations')

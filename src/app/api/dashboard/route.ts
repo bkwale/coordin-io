@@ -114,9 +114,10 @@ async function fetchDashboard(profile: any) {
     where: {
       ownerId: profile.id,
       status: { notIn: ['COMPLETED'] },
+      archivedAt: null,
       OR: [
-        // Overdue: dueDate < now
-        { dueDate: { lt: now } },
+        // Overdue: due before today (a task due today is not yet overdue)
+        { dueDate: { lt: todayStart } },
         // Due today
         { dueDate: { gte: todayStart, lte: todayEnd } },
         // High or critical priority
@@ -150,21 +151,29 @@ async function fetchDashboard(profile: any) {
   }))
 
   // ── 3. Stats ─────────────────────────────────────────────
-  const [totalTasks, overdueTasks, inReviewTasks, completedThisWeek] =
+  // Today plus the next six days. "Due this week" used to be counted on the page from
+  // the urgent list, which only holds overdue, due-today and high-priority tasks, so a
+  // normal task due on Thursday never counted (Ayo, 8 Dec)
+  const weekAhead = new Date(todayStart)
+  weekAhead.setUTCDate(weekAhead.getUTCDate() + 7)
+
+  const [totalTasks, overdueTasks, inReviewTasks, completedThisWeek, dueThisWeek] =
     await Promise.all([
       // Total tasks assigned to user (non-completed)
       prisma.task.count({
         where: {
           ownerId: profile.id,
           status: { notIn: ['COMPLETED'] },
+          archivedAt: null,
         },
       }),
-      // Overdue tasks
+      // Overdue tasks: due before today
       prisma.task.count({
         where: {
           ownerId: profile.id,
           status: { notIn: ['COMPLETED'] },
-          dueDate: { lt: now },
+          archivedAt: null,
+          dueDate: { lt: todayStart },
         },
       }),
       // Tasks in review where user is the reviewer
@@ -180,6 +189,15 @@ async function fetchDashboard(profile: any) {
           ownerId: profile.id,
           status: 'COMPLETED',
           completedAt: { gte: startOfWeek },
+        },
+      }),
+      // Due today or in the next six days
+      prisma.task.count({
+        where: {
+          ownerId: profile.id,
+          status: { notIn: ['COMPLETED'] },
+          archivedAt: null,
+          dueDate: { gte: todayStart, lt: weekAhead },
         },
       }),
     ])
@@ -201,6 +219,7 @@ async function fetchDashboard(profile: any) {
       overdueTasks,
       inReviewTasks,
       completedThisWeek,
+      dueThisWeek,
       allProjectsHealthy,
     },
   }
