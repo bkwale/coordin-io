@@ -3170,6 +3170,7 @@ const NOTIFICATION_CATEGORIES: Array<{
     events: [
       { key: 'task.assigned', label: 'Task assigned to me' },
       { key: 'task.status_changed', label: 'Task status changed' },
+      { key: 'task.due', label: 'Task due today' },
       { key: 'task.overdue', label: 'Task overdue' },
       { key: 'task.comment', label: 'Task comment' },
     ],

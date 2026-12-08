@@ -1311,7 +1311,7 @@ function TeamCalendarTab(props: TeamCalendarTabProps) {
         {holidays.length > 0 && (
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded bg-slate-200" />
-            <span className="text-[11px] text-ink-500">Public holiday</span>
+            <span className="text-[11px] text-ink-500">Public holiday, closure or blackout</span>
           </div>
         )}
       </div>

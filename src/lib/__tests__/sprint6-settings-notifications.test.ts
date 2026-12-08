@@ -10,9 +10,9 @@ import { describe, it, expect } from 'vitest'
 // so we test the event contract statically here.
 
 describe('NOTIFICATION_EVENTS contract', () => {
-  // Hardcoded from the source — verified against the module's 29 entries
+  // Hardcoded from the source — verified against the module's 30 entries
   const ALL_EVENTS = [
-    'task.assigned', 'task.status_changed', 'task.overdue', 'task.comment',
+    'task.assigned', 'task.status_changed', 'task.due', 'task.overdue', 'task.comment',
     'document.review_requested', 'document.reviewed', 'document.issued',
     'leave.requested', 'leave.decision',
     'expense.submitted', 'expense.decision',
@@ -27,8 +27,8 @@ describe('NOTIFICATION_EVENTS contract', () => {
     'approval.requested', 'approval.completed', 'approval.rejected', 'approval.escalated',
   ]
 
-  it('has 29 event types', () => {
-    expect(ALL_EVENTS).toHaveLength(29)
+  it('has 30 event types', () => {
+    expect(ALL_EVENTS).toHaveLength(30)
   })
 
   it('all event types use dot notation or single word', () => {
@@ -249,7 +249,7 @@ describe('Timesheet review state machine', () => {
 
 describe('Notification categories cover all events', () => {
   const UI_CATEGORIES = [
-    { label: 'Tasks', events: ['task.assigned', 'task.status_changed', 'task.overdue', 'task.comment'] },
+    { label: 'Tasks', events: ['task.assigned', 'task.status_changed', 'task.due', 'task.overdue', 'task.comment'] },
     { label: 'Documents', events: ['document.review_requested', 'document.reviewed', 'document.issued'] },
     { label: 'Leave', events: ['leave.requested', 'leave.decision'] },
     { label: 'Expenses', events: ['expense.submitted', 'expense.decision'] },
@@ -264,9 +264,9 @@ describe('Notification categories cover all events', () => {
     expect(UI_CATEGORIES).toHaveLength(9)
   })
 
-  it('UI covers all 28 event types', () => {
+  it('UI covers all 30 event types', () => {
     const allUIEvents = UI_CATEGORIES.flatMap((c) => c.events)
-    expect(allUIEvents).toHaveLength(29)
+    expect(allUIEvents).toHaveLength(30)
   })
 
   it('no duplicate events across categories', () => {

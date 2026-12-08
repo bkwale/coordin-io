@@ -11,6 +11,7 @@ export const GET = withAuth(async (_request: NextRequest, { profile }) => {
   const pendingSteps = await getPendingApprovalsForUser(
     profile.id,
     profile.organisationId,
+    profile.orgPermission as string,
   )
 
   // Enrich with entity details based on request type

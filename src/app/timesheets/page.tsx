@@ -210,7 +210,7 @@ export default function TimesheetsPage() {
   const weekKey = formatDateISO(currentMonday)
 
   const isEditable = week && ['DRAFT', 'CHANGES_REQUIRED', 'REOPENED'].includes(week.status)
-  const isManager = userProfile && ['ADMIN', 'OWNER', 'MANAGER'].includes(userProfile.orgPermission)
+  const isManager = userProfile && ['ADMIN', 'OWNER', 'MANAGER', 'HR'].includes(userProfile.orgPermission)
 
   /* ── Data Loading ────────────────────────────────────── */
 
@@ -227,7 +227,9 @@ export default function TimesheetsPage() {
       // Process user profile
       if (meRes.ok) {
         const meData = await meRes.json()
-        setUserProfile(meData.data?.profile || null)
+        // /api/me returns the profile fields at the top level of data (not under data.profile)
+        const me = meData.data
+        setUserProfile(me?.id ? { id: me.id, orgPermission: me.orgPermission } : null)
       }
 
       // Process projects
@@ -1522,7 +1524,7 @@ export default function TimesheetsPage() {
             <div className="bg-white rounded-xl border border-ink-100 p-12 text-center">
               <Users className="w-12 h-12 text-ink-200 mx-auto mb-4" />
               <p className="text-[15px] font-medium text-ink-700">No team timesheets found</p>
-              <p className="text-[12px] text-ink-400 mt-2">Team timesheets will appear here when your direct reports create them.</p>
+              <p className="text-[12px] text-ink-400 mt-2">Team timesheets will appear here once your team starts filling them in.</p>
             </div>
           )}
 

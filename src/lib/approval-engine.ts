@@ -290,6 +290,29 @@ export async function createApprovalInstance(
       linkUrl: `/approvals`,
     })
   }
+  if (firstStep && !firstStep.approverId) {
+    const named = (firstStep.approverIds as string[] | null) ?? []
+    // AND step: tell every named approver. No approver at all (e.g. no line manager set): tell owners and admins,
+    // who can action it from their Approvals page, so the request never sits unseen.
+    const recipients = named.length > 0
+      ? named
+      : (await prisma.profile.findMany({
+          where: { organisationId: context.organisationId, status: 'ACTIVE', orgPermission: { in: ['OWNER', 'ADMIN'] as any }, id: { not: context.submitterId } },
+          select: { id: true },
+        })).map((p: { id: string }) => p.id)
+    const kind = context.requestType.toLowerCase().replace('_', ' ')
+    for (const id of recipients) {
+      await createNotification({
+        profileId: id,
+        type: NOTIFICATION_EVENTS.APPROVAL_REQUESTED,
+        title: `Approval required: ${kind}`,
+        body: named.length > 0
+          ? `A ${kind} request needs your approval.`
+          : `A ${kind} request has no approver (the requester has no line manager set). An owner or admin needs to action it.`,
+        linkUrl: `/approvals`,
+      }).catch(() => {})
+    }
+  }
 
   // Notify CC recipients about new approval request
   const ccIds = (route.ccRecipientIds ?? []) as string[]
@@ -698,15 +721,23 @@ export async function cancelApproval(instanceId: string): Promise<void> {
 export async function getPendingApprovalsForUser(
   approverId: string,
   organisationId: string,
+  orgPermission?: string,
 ) {
-  return prisma.approvalStepInstance.findMany({
+  const isAdmin = orgPermission === 'ADMIN' || orgPermission === 'OWNER'
+  const steps = await prisma.approvalStepInstance.findMany({
     where: {
-      approverId,
       status: 'PENDING',
       instance: {
         organisationId,
         status: 'IN_PROGRESS',
       },
+      OR: [
+        { approverId },
+        // AND steps keep their approvers in approverIds, with approverId left empty
+        { approverIds: { has: approverId } },
+        // Nobody could be resolved (e.g. the requester has no line manager): owners and admins pick it up
+        ...(isAdmin ? [{ approverId: null, approverIds: { isEmpty: true } }] : []),
+      ],
     },
     include: {
       instance: {
@@ -725,6 +756,18 @@ export async function getPendingApprovalsForUser(
     },
     orderBy: { createdAt: 'asc' },
   })
+  // Only the step that is actually waiting: the lowest pending step of each request. An AND step the user
+  // has already approved, and their own requests, are left out.
+  const instanceIds = [...new Set(steps.map((s: any) => s.instanceId))]
+  const firstPending = instanceIds.length
+    ? await prisma.approvalStepInstance.groupBy({ by: ['instanceId'], where: { instanceId: { in: instanceIds }, status: 'PENDING' }, _min: { stepOrder: true } })
+    : []
+  const current = new Map(firstPending.map((g: any) => [g.instanceId, g._min.stepOrder]))
+  return steps.filter((s: any) =>
+    current.get(s.instanceId) === s.stepOrder &&
+    !((s.approvedByIds as string[] | null) ?? []).includes(approverId) &&
+    !(s.approverId == null && s.instance.submitterId === approverId),
+  )
 }
 
 /**

@@ -23,7 +23,7 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
 
   if (role === 'manager') {
     // Manager view: show timesheets for direct reports
-    const isManager = profile.orgPermission === 'ADMIN' || profile.orgPermission === 'OWNER' || profile.orgPermission === 'MANAGER'
+    const isManager = ['ADMIN', 'OWNER', 'MANAGER', 'HR'].includes(profile.orgPermission as string)
     if (!isManager) {
       return success({ weeks: [], total: 0 })
     }
@@ -39,8 +39,8 @@ export const GET = withAuth(async (request: NextRequest, { profile }) => {
 
     const ids = reportIds.map((r: { id: string }) => r.id)
 
-    // Admins/owners see all org timesheets in manager view
-    if (profile.orgPermission === 'ADMIN' || profile.orgPermission === 'OWNER') {
+    // Admins, owners and HR see all org timesheets in manager view
+    if (['ADMIN', 'OWNER', 'HR'].includes(profile.orgPermission as string)) {
       where = { organisationId: profile.organisationId }
     } else {
       where = { profileId: { in: ids } }
