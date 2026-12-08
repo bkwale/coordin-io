@@ -363,7 +363,9 @@ export default function StaffingPage() {
     setAllocationsLoading(true)
     try {
       const monday = getMonday(new Date())
-      monday.setDate(monday.getDate() + weekOffset * 7)
+      // Show the last two weeks plus this week and next, so logged timesheet
+      // hours are visible alongside planned hours (Ayo, 8 Dec)
+      monday.setDate(monday.getDate() + weekOffset * 7 - 14)
       const mondayStr = monday.toISOString().split('T')[0]
       const res = await fetch(`/api/staffing/allocations?weekStarting=${mondayStr}&weeks=4`)
       if (!res.ok) throw new Error('Failed to load allocations')
@@ -853,6 +855,13 @@ export default function StaffingPage() {
             This week
           </button>
         </div>
+
+        {allocs.length === 0 && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-800">
+            No hours have been planned for these weeks yet. Plan hours on each project&apos;s Resources tab
+            (Project → Overview → Resources). Hours staff log on timesheets show here as &quot;actual&quot;.
+          </div>
+        )}
 
         {/* ── Project summary ────────────────────────────────── */}
         {allocProjects.length > 0 && (
