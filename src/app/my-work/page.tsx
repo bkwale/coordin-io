@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/utils'
 import { SkeletonRow, SkeletonStats } from '@/components/Skeleton'
 import { useToast } from '@/components/Toast'
+import { dueLabel, dueDayDiff } from '@/lib/tasks/due-label'
 
 /* ═══════════════════════════════════════════════════════════
    Types
@@ -305,21 +306,13 @@ function getGreeting(): string {
   return 'Good evening'
 }
 
-function formatDueDate(iso: string | null): string {
-  if (!iso) return 'No due date'
-  const d = new Date(iso)
-  const now = new Date()
-  const diffMs = d.getTime() - now.getTime()
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-  if (diffDays < 0) return `${Math.abs(diffDays)}d overdue`
-  if (diffDays === 0) return 'Due today'
-  if (diffDays === 1) return 'Due tomorrow'
-  return `Due in ${diffDays}d`
+function formatDueDate(iso: string | null, status?: string): string {
+  return dueLabel(iso, status).text
 }
 
-function isDueDateOverdue(iso: string | null): boolean {
-  if (!iso) return false
-  return new Date(iso) < new Date()
+function isDueDateOverdue(iso: string | null, status?: string): boolean {
+  if (!iso || status === 'COMPLETED') return false
+  return dueDayDiff(iso) < 0
 }
 
 function formatShortDate(iso: string): string {
@@ -1292,7 +1285,7 @@ export default function MyWorkPage() {
       // Generate from dashboard data if available
       if (dashboardData) {
         for (const task of dashboardData.urgentTasks.slice(0, 10)) {
-          const isOverdue = task.dueDate && isDueDateOverdue(task.dueDate)
+          const isOverdue = task.dueDate && isDueDateOverdue(task.dueDate, task.status)
           notifs.push({
             id: `task-${task.id}`,
             title: isOverdue ? 'Task overdue' : 'Task needs attention',
@@ -1818,9 +1811,9 @@ export default function MyWorkPage() {
                           )} />
                           <span className={cn(
                             'text-[11px] shrink-0 w-20 text-right hidden sm:block',
-                            isDueDateOverdue(task.dueDate) ? 'text-red-600 font-medium' : 'text-ink-400',
+                            isDueDateOverdue(task.dueDate, task.status) ? 'text-red-600 font-medium' : 'text-ink-400',
                           )}>
-                            {formatDueDate(task.dueDate)}
+                            {formatDueDate(task.dueDate, task.status)}
                           </span>
                         </Link>
                       ))}
