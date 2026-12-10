@@ -14,6 +14,7 @@ import { useApiMutation } from '@/hooks/use-api'
 import { TaskStatusBadge, PriorityBadge } from '@/components/StatusFlow'
 import { SkeletonRow } from '@/components/Skeleton'
 import { generateCsv, TASK_COLUMNS } from '@/lib/export-utils'
+import { dueLabel, dueDayDiff } from '@/lib/tasks/due-label'
 
 /* ── Types ─────────────────────────────────────────────── */
 
@@ -54,12 +55,11 @@ const STATUS_FILTERS: { value: FilterStatus; label: string }[] = [
 
 /* ── Helpers ───────────────────────────────────────────── */
 
-function formatDueDate(iso: string | null): { text: string; overdue: boolean } {
+function formatDueDate(iso: string | null, status?: string): { text: string; overdue: boolean } {
   if (!iso) return { text: '', overdue: false }
+  if (status === 'COMPLETED') return dueLabel(iso, status)
   const d = new Date(iso)
-  const now = new Date()
-  const diffMs = d.getTime() - now.getTime()
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
+  const diffDays = dueDayDiff(iso)
 
   if (diffDays < 0) return { text: `${Math.abs(diffDays)}d overdue`, overdue: true }
   if (diffDays === 0) return { text: 'Due today', overdue: true }
@@ -703,7 +703,7 @@ export default function ProjectTasksPage() {
       ) : (
         <div className="bg-white rounded-xl border border-ink-100 divide-y divide-ink-50">
           {filtered.map((task) => {
-            const due = formatDueDate(task.dueDate)
+            const due = formatDueDate(task.dueDate, task.status)
             return (
               <Link
                 key={task.id}

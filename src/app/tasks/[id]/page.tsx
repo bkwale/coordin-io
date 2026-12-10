@@ -17,6 +17,7 @@ import { useToast } from '@/components/Toast'
 import { StatusFlow, StatusTransitionDropdown, PriorityBadge, PRIORITY_META } from '@/components/StatusFlow'
 import { SkeletonTaskDetail } from '@/components/Skeleton'
 import FileUpload, { type UploadResult } from '@/components/FileUpload'
+import { dueLabel } from '@/lib/tasks/due-label'
 
 /* ── Types mirroring GET /api/tasks/[id] response ──────── */
 
@@ -124,19 +125,6 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
   })
-}
-
-function formatDueDate(iso: string | null): { text: string; overdue: boolean } {
-  if (!iso) return { text: 'No due date', overdue: false }
-  const d = new Date(iso)
-  const now = new Date()
-  const diffMs = d.getTime() - now.getTime()
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24))
-
-  if (diffDays < 0) return { text: `${Math.abs(diffDays)}d overdue`, overdue: true }
-  if (diffDays === 0) return { text: 'Due today', overdue: true }
-  if (diffDays === 1) return { text: 'Due tomorrow', overdue: false }
-  return { text: `Due in ${diffDays}d`, overdue: false }
 }
 
 function timeAgo(iso: string): string {
@@ -555,7 +543,7 @@ export default function TaskDetailPage() {
 
   /* ── Computed values ─────────────────────────────────── */
 
-  const dueInfo = formatDueDate(task.dueDate)
+  const dueInfo = dueLabel(task.dueDate, task.status)
   const isAdmin = currentUserPermission === 'ADMIN' || currentUserPermission === 'OWNER'
   const isReviewer = currentUserId === task.reviewer?.id || isAdmin
   const checklistCompleted = task.checklistItems.filter((i) => i.completed).length
