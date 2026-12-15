@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import type { ProjectSetupMapping } from '@/lib/ai/map-project'
 import { readingSummary } from '@/lib/ai/wizard-prefill'
 
-type Kind = 'planning_conditions' | 'decision_notice' | 'brief'
+type Kind = 'planning_conditions' | 'decision_notice' | 'es_licence' | 'brief'
 type Stage = { name: string; status: 'running' | 'done' | 'failed'; ms?: number; detail?: string }
 type Run = { id: string; status: string; stages: Stage[]; mapping: ProjectSetupMapping | null; error: string | null }
 export interface WizardReading { runId: string; mapping: ProjectSetupMapping; file: File | null }
@@ -22,14 +22,14 @@ const GIVE_UP_MS = 8 * 60_000
 const STAGE_LABEL: Record<string, string> = { read: 'Reading the document', extract: 'Finding the facts', map: 'Matching to the rules' }
 
 export function StartFromDocument({ jurisdiction, onRead, onSkip, seedText }: {
-  /** EE → planning conditions, GB → decision notice; null → brief only. */
-  jurisdiction: 'EE' | 'GB' | null
+  /** EE → planning conditions, GB → decision notice, ES → Madrid licence; null → brief only. */
+  jurisdiction: 'EE' | 'GB' | 'ES' | null
   onRead: (r: WizardReading) => void
   onSkip: () => void
   /** Text the person typed elsewhere in the wizard and now wants read as the brief. Shown ready to read; nothing is sent until they press the button. */
   seedText?: string | null
 }) {
-  const official: Kind | null = jurisdiction === 'GB' ? 'decision_notice' : jurisdiction === 'EE' ? 'planning_conditions' : null
+  const official: Kind | null = jurisdiction === 'GB' ? 'decision_notice' : jurisdiction === 'EE' ? 'planning_conditions' : jurisdiction === 'ES' ? 'es_licence' : null
   const [kind, setKind] = useState<Kind>(official ?? 'brief')
   useEffect(() => { setKind(official ?? 'brief') }, [official])
   const [text, setText] = useState('')
@@ -82,7 +82,7 @@ export function StartFromDocument({ jurisdiction, onRead, onSkip, seedText }: {
 
   const m = run?.status === 'AWAITING_CONFIRMATION' ? run.mapping : null
   const summary = m ? readingSummary(m) : null
-  const docName = kind === 'decision_notice' ? 'planning decision notice' : kind === 'planning_conditions' ? 'planning conditions (projekteerimistingimused)' : 'client brief'
+  const docName = kind === 'decision_notice' ? 'planning decision notice' : kind === 'es_licence' ? 'licence resolution (licencia urbanística)' : kind === 'planning_conditions' ? 'planning conditions (projekteerimistingimused)' : 'client brief'
 
   return (
     <div className="space-y-4">
@@ -95,7 +95,7 @@ export function StartFromDocument({ jurisdiction, onRead, onSkip, seedText }: {
         {!m && (
           <div className="mt-4 space-y-3">
             <div className="flex gap-1 p-0.5 rounded-md bg-surface-100 text-[12px]">
-              {([...(official ? [[official, official === 'decision_notice' ? 'Decision notice' : 'Planning conditions (PT)']] : []), ['brief', 'Client brief']] as Array<[Kind, string]>).map(([k, label]) => (
+              {([...(official ? [[official, official === 'decision_notice' ? 'Decision notice' : official === 'es_licence' ? 'Licence (licencia)' : 'Planning conditions (PT)']] : []), ['brief', 'Client brief']] as Array<[Kind, string]>).map(([k, label]) => (
                 <button key={k} type="button" disabled={busy} onClick={() => setKind(k)} className={cn('flex-1 px-2 py-1.5 rounded', kind === k ? 'bg-white shadow-sm text-ink-900 font-medium' : 'text-ink-500 hover:text-ink-700')}>{label}</button>
               ))}
             </div>

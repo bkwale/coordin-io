@@ -334,3 +334,147 @@ export function normaliseDecisionNotice(raw: unknown): unknown {
   r.warnings = r.warnings.filter((w: unknown) => typeof w === 'string').map((w: string) => w.slice(0, 200)).slice(0, 10)
   return r
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * Spain (Madrid) — licencia urbanística resolutions (Ordenanza 6/2022, Ley 9/2001).
+ * Like an English decision notice, the conditions are the payload: each becomes a
+ * checklist item the architect accepts. No numeric bounds come from a licence —
+ * the approved project is the bound. Start/finish periods drive derived deadlines.
+ * ──────────────────────────────────────────────────────────────────────────── */
+export const ES_LICENCE_OUTCOMES = ['granted', 'refused', 'inadmissible', 'withdrawn', 'other'] as const
+export const ES_INSTRUMENTS = ['licencia_urbanistica', 'licencia_basica', 'licencia_primera_ocupacion', 'licencia_actividad', 'declaracion_responsable', 'other'] as const
+export const ES_CONDITION_TIMINGS = ['before_start', 'during_works', 'on_completion', 'compliance', 'other'] as const
+export const ES_USES = ['administrativo', 'comercial', 'publica_concurrencia', 'residencial_publico', 'docente', 'vivienda', 'aparcamiento'] as const
+const ES_PROCESSED_VIA = ['ayuntamiento', 'ecu'] as const
+
+export const LicenceSchema = z.object({
+  document: z.object({
+    kind: z.enum(['licence', 'other']),
+    reference: Paged(z.string()),           // expediente: "711/2026/01234"
+    authority: Paged(z.string()),           // "Ayuntamiento de Madrid — Agencia de Actividades"
+    municipality: Paged(z.string()),        // "Madrid"
+    decisionDate: Paged(z.string()),        // ISO date of the resolución
+    decision: Paged(z.enum(ES_LICENCE_OUTCOMES)),
+    instrument: Paged(z.enum(ES_INSTRUMENTS)),
+    processedVia: Paged(z.enum(ES_PROCESSED_VIA)),
+    parentLicence: Paged(z.string()),       // licencia básica / works licence this one builds on
+  }),
+  site: z.object({ address: Paged(z.string()), cadastralRef: Paged(z.string()), district: Paged(z.string()) }),
+  proposal: z.object({
+    description: Paged(z.string()),
+    workType: Paged(z.enum(WORK_TYPES)),
+    buildingType: Paged(z.enum(BUILDING_TYPES)),
+    use: Paged(z.enum(ES_USES)),
+    dwellings: Paged(Num),
+    storeys: Paged(Num),                    // plantas sobre rasante
+    grossFloorArea: Paged(Num),             // superficie construida, m²
+    budget: Paged(Num),                     // presupuesto de ejecución material, €
+  }),
+  approvedDocuments: z.array(z.object({ ref: z.string().max(120), title: z.string().max(200).nullable() })).max(100),
+  conditions: z.array(z.object({
+    number: z.number().int().nullable(),
+    heading: z.string().max(80).nullable(),
+    text: z.string().max(2000),
+    page: z.number().int().nullable(),
+    timing: z.enum(ES_CONDITION_TIMINGS),
+  })).max(100),
+  refusalReasons: z.array(z.object({ number: z.number().int().nullable(), text: z.string().max(2000), page: z.number().int().nullable() })).max(20),
+  startMonths: Paged(Num),                  // plazo de inicio
+  finishMonths: Paged(Num),                 // plazo de terminación
+  language: z.enum(['et', 'en', 'pl', 'es', 'other']),
+  warnings: z.array(z.string().max(200)).max(10),
+})
+export type Licence = z.infer<typeof LicenceSchema>
+
+/** Spanish number words a licence uses for periods ("un año", "tres años", "seis meses"). */
+const ES_WORDS: Record<string, number> = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, dieciocho: 18, veinticuatro: 24, treinta: 30, 'treinta y seis': 36 }
+
+/** "1 año" → 12, "tres años" → 36, "seis meses" → 6, "18" → 18. Years are turned into months. */
+export function monthsFrom(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null
+  if (typeof v !== 'string') return null
+  const s = v.trim().toLowerCase()
+  const n = s.match(/\d+([.,]\d+)?/)
+  const word = Object.keys(ES_WORDS).sort((a, b) => b.length - a.length).find((w) => new RegExp(`(^|\\s)${w}(\\s|$)`).test(s))
+  const qty = n ? parseFloat(n[0].replace(',', '.')) : word ? ES_WORDS[word] : null
+  if (qty == null) return null
+  return /a[ñn]o|year/.test(s) ? qty * 12 : qty
+}
+
+/** Coerce what models return for Spanish licences: wrapped enums, Spanish number words, "1.234,56 €", missing arrays. */
+export function normaliseLicence(raw: unknown): unknown {
+  const r = (typeof raw === 'object' && raw) ? JSON.parse(JSON.stringify(raw)) : {}
+  const num = (v: unknown): number | null => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null
+    if (typeof v !== 'string') return null
+    const s = v.trim().toLowerCase()
+    if (ES_WORDS[s] != null) return ES_WORDS[s]
+    const m = s.match(/-?\d[\d.,\s]*/)
+    if (!m) return null
+    let t = m[0].replace(/\s/g, '')
+    // Spanish style "1.234.567,89" → 1234567.89; "1,234.5" → 1234.5; "6,5" → 6.5
+    if (/,\d{1,2}$/.test(t) || (/\./.test(t) && /,/.test(t) && t.lastIndexOf(',') > t.lastIndexOf('.'))) t = t.replace(/\./g, '').replace(',', '.')
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')
+    else t = t.replace(/,/g, '')
+    const x = parseFloat(t)
+    return Number.isFinite(x) ? x : null
+  }
+  const leaf = (o: any) => (o && typeof o === 'object' && !Array.isArray(o) ? o : { value: o ?? null })
+  const fix = (o: any) => {
+    if (o.value === undefined) o.value = null
+    if (o.value && typeof o.value === 'object' && 'value' in o.value) o.value = o.value.value
+    if (typeof o.confidence !== 'number') o.confidence = o.value === null ? 0 : 0.5
+    o.confidence = Math.max(0, Math.min(1, o.confidence))
+    if (o.quote !== undefined && o.quote !== null && typeof o.quote !== 'string') o.quote = String(o.quote)
+    if (typeof o.quote === 'string' && o.quote.length > 300) o.quote = o.quote.slice(0, 297) + '…'
+    if (o.page !== undefined && o.page !== null && (typeof o.page !== 'number' || !Number.isInteger(o.page) || o.page < 1)) o.page = null
+    return o
+  }
+  const str = (o: any) => { const f = fix(leaf(o)); if (f.value !== null && typeof f.value !== 'string') f.value = String(f.value); return f }
+  const en = (o: any, allowed: readonly string[]) => { const f = fix(leaf(o)); if (f.value !== null && !allowed.includes(String(f.value))) { f.value = allowed.includes('other') ? 'other' : null; f.confidence = Math.min(f.confidence, 0.3) } return f }
+  const n = (o: any) => { const f = fix(leaf(o)); if (f.value !== null) f.value = num(f.value); return f }
+  const months = (o: any) => { const f = fix(leaf(o)); if (f.value !== null) f.value = monthsFrom(f.value); if (f.value !== null && (f.value <= 0 || f.value > 120)) { f.value = null; f.confidence = 0 } return f }
+
+  r.document = r.document && typeof r.document === 'object' ? r.document : {}
+  const d = r.document
+  for (const k of ['reference', 'authority', 'municipality', 'decisionDate', 'parentLicence']) d[k] = str(d[k])
+  d.decision = en(d.decision, ES_LICENCE_OUTCOMES)
+  d.instrument = en(d.instrument, ES_INSTRUMENTS)
+  d.processedVia = en(d.processedVia, ES_PROCESSED_VIA)
+  // Models often omit the kind flag. Only an explicit "other" counts against the document; a decision + reference is enough.
+  const kind = d.kind && typeof d.kind === 'object' ? d.kind.value : d.kind
+  d.kind = kind === 'licence' || (kind !== 'other' && d.decision.value !== null && d.reference.value !== null) ? 'licence' : 'other'
+  r.site = r.site && typeof r.site === 'object' ? r.site : {}
+  for (const k of ['address', 'cadastralRef', 'district']) r.site[k] = str(r.site[k])
+  r.proposal = r.proposal && typeof r.proposal === 'object' ? r.proposal : {}
+  const p = r.proposal
+  p.description = str(p.description)
+  p.workType = en(p.workType, WORK_TYPES); if (p.workType.value === 'other') p.workType.value = null
+  p.buildingType = en(p.buildingType, BUILDING_TYPES)
+  p.use = en(p.use, ES_USES)
+  for (const k of ['dwellings', 'storeys', 'grossFloorArea', 'budget']) { p[k] = n(p[k]); if (p[k].value !== null && p[k].value < 0) p[k].value = null }
+  for (const k of ['dwellings', 'storeys']) if (p[k].value !== null) p[k].value = Math.round(p[k].value)
+  r.startMonths = months(r.startMonths)
+  r.finishMonths = months(r.finishMonths)
+
+  const int = (v: unknown) => { const x = num(v); return x === null ? null : Math.round(x) }
+  r.approvedDocuments = (Array.isArray(r.approvedDocuments) ? r.approvedDocuments : []).map((x: any) => {
+    const ref = typeof x === 'string' ? x : x?.ref ?? x?.reference ?? x?.title
+    return ref ? { ref: String(ref).slice(0, 120), title: x?.title == null || typeof x === 'string' ? null : String(x.title).slice(0, 200) } : null
+  }).filter(Boolean).slice(0, 100)
+  r.conditions = (Array.isArray(r.conditions) ? r.conditions : []).map((c: any) => {
+    const text = typeof c === 'string' ? c : c?.text
+    if (!text) return null
+    const timing = (ES_CONDITION_TIMINGS as readonly string[]).includes(c?.timing) ? c.timing : 'other'
+    return { number: int(c?.number), heading: c?.heading == null ? null : String(c.heading).slice(0, 80), text: String(text).slice(0, 2000), page: Number.isInteger(c?.page) && c.page > 0 ? c.page : null, timing }
+  }).filter(Boolean).slice(0, 100)
+  r.refusalReasons = (Array.isArray(r.refusalReasons) ? r.refusalReasons : []).map((c: any) => {
+    const text = typeof c === 'string' ? c : c?.text
+    return text ? { number: int(c?.number), text: String(text).slice(0, 2000), page: Number.isInteger(c?.page) && c.page > 0 ? c.page : null } : null
+  }).filter(Boolean).slice(0, 20)
+  if (r.language && typeof r.language === 'object') r.language = r.language.value
+  if (!['et', 'en', 'pl', 'es', 'other'].includes(r.language)) r.language = 'es'
+  if (!Array.isArray(r.warnings)) r.warnings = []
+  r.warnings = r.warnings.filter((w: unknown) => typeof w === 'string').map((w: string) => w.slice(0, 200)).slice(0, 10)
+  return r
+}

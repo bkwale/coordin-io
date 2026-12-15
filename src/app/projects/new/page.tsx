@@ -580,7 +580,7 @@ export default function NewProjectPage() {
                 <p className="text-[11px] text-slate-400 mt-1">{ruleSet === 'ES' ? 'Coordin builds the Spanish checklist for this project: Building Code, LOE, site health and safety, and licensing for the city of Madrid.' : ruleSet ? `Coordin builds the ${ruleSet === 'EE' ? 'Estonian' : 'English'} regulatory checklist for this project.` : 'No regulatory rule set for this country yet — everything else works the same.'}</p>
               </div>
             </div>
-            <StartFromDocument jurisdiction={ruleSet === 'ES' ? null : ruleSet} onRead={applyReading} onSkip={() => setStep(2)} seedText={briefSeed} />
+            <StartFromDocument jurisdiction={ruleSet} onRead={applyReading} onSkip={() => setStep(2)} seedText={briefSeed} />
           </div>
         )}
 

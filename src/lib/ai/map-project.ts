@@ -3,7 +3,7 @@
  * Limits are BOUNDS, not design values (Suleyman): the architect types the design number; we show "≤ 6.5 m per PT".
  * Every pre-filled field carries its page and quote so the ConfirmationReview can open the PDF there.
  */
-import type { PlanningConditions, PagedField, Brief, DecisionNotice } from './schemas-documents'
+import type { PlanningConditions, PagedField, Brief, DecisionNotice, Licence } from './schemas-documents'
 import type { ProjectParameters } from '@/lib/rules'
 
 export type PrefillKind = 'value' | 'bound'
@@ -28,7 +28,7 @@ export interface MunicipalCondition {
   mandatory: boolean
   citation: string   // "PT nr 2611802/03126 p.4"
   source: string     // "Viljandi Vallavalitsus"
-  /** England decision notices: when the condition bites (pre-commencement, pre-occupation …). */
+  /** England decision notices and Spanish licences: when the condition bites (pre-commencement, before_start, on_completion …). */
   timing?: string
   /** Computed by Coordin (deadline, plans list), not quoted from the document — always counts as verified. */
   derived?: boolean
@@ -37,7 +37,7 @@ export interface MunicipalCondition {
 }
 
 export interface ProjectSetupMapping {
-  kind: 'planning_conditions' | 'brief' | 'decision_notice'
+  kind: 'planning_conditions' | 'brief' | 'decision_notice' | 'es_licence'
   document: { number: string | null; issuer: string | null; issuedAt: string | null; validUntil: string | null; legalBasis: string | null; ehrCode: string | null; address: string | null; projectName?: string | null; client?: string | null; parent?: string | null }
   prefills: Prefill[]
   conditions: MunicipalCondition[]
@@ -498,4 +498,167 @@ export function pinApplicationReference(dn: DecisionNotice, pages: string[]): De
   const [[reference, src]] = [...found]
   if (dn.document.reference?.value === reference) return dn
   return { ...dn, document: { ...dn.document, reference: { value: reference, confidence: 0.95, page: src.page, quote: src.quote } } }
+}
+
+/* ─────────────────────────── Spain (Madrid): licencia urbanística resolutions ─────────────────────────── */
+
+const ES_TIMING_LABEL: Record<string, string> = {
+  before_start: 'Antes del inicio de las obras', during_works: 'Durante las obras', on_completion: 'Al terminar las obras',
+  compliance: 'Condición', other: 'Condición', deadline: 'Plazo',
+}
+const ES_BEFORE_START = /\b(antes del? (inicio|comienzo) de (las|los) (obras|trabajos)|con carácter previo al (inicio|comienzo)|previamente al (inicio|comienzo)|no (se )?podrán (iniciarse|comenzar|empezar)|antes de (iniciar|comenzar|empezar) (las|los) (obras|trabajos)|con anterioridad al (inicio|comienzo))/i
+const ES_ON_COMPLETION = /\b(primera ocupaci[oó]n|(a la )?(finalizaci[oó]n|terminaci[oó]n) de (las|los) (obras|trabajos)|al (finalizar|terminar) (las|los) (obras|trabajos)|certificado final de (la )?obra|antes de la puesta en (funcionamiento|uso)|antes de la ocupaci[oó]n)/i
+const ES_DURING = /\b(durante (la ejecuci[oó]n de )?(las|los) (obras|trabajos)|en el transcurso de (las|los) (obras|trabajos))/i
+
+/** The model's timing label is a hint; Spanish trigger wording decides when it is clear. Before-start always wins. */
+export function licenceConditionTiming(text: string, modelTiming: string): string {
+  if (ES_BEFORE_START.test(text)) return 'before_start'
+  if (ES_ON_COMPLETION.test(text)) return 'on_completion'
+  if (ES_DURING.test(text)) return 'during_works'
+  return modelTiming === 'other' ? 'compliance' : modelTiming
+}
+
+/** Date + N months, minus a day. Day-of-month overflow clamps to the month's last day (31 Jan + 1 month → 28/29 Feb). */
+export function addMonthsDeadline(date: string | null, months: number | null): string | null {
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date) || !months || months < 1 || months > 120) return null
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number)
+  const base = new Date(Date.UTC(y, m - 1, d))
+  if (Number.isNaN(base.getTime()) || base.getUTCDate() !== d) return null
+  const target = new Date(Date.UTC(y, m - 1 + Math.round(months), 1))
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
+  target.setUTCDate(Math.min(d, last))
+  target.setUTCDate(target.getUTCDate() - 1)
+  return target.toISOString().slice(0, 10)
+}
+
+/** Things in a Spanish licence that change the checklist — found in the wording, never trusted from the model. */
+export function licenceSignals(texts: string[]): { executionProject: boolean; guarantee: boolean; heritage: boolean; firstOccupation: boolean; wasteManagement: boolean; streetOccupation: boolean } {
+  const all = texts.join('\n')
+  return {
+    executionProject: /proyecto de ejecuci[oó]n/i.test(all),
+    guarantee: /\b(garant[ií]a|fianza|aval)\b/i.test(all),
+    heritage: /\b(CPPHAN|Comisi[oó]n (Local )?(para la Protecci[oó]n|de Patrimonio)|patrimonio hist[oó]rico|bien de inter[eé]s cultural|\bBIC\b|edificio catalogado|nivel de protecci[oó]n)/i.test(all),
+    firstOccupation: /primera ocupaci[oó]n/i.test(all),
+    wasteManagement: /\b(residuos de construcci[oó]n|RCD)\b/i.test(all),
+    streetOccupation: /\b(ocupaci[oó]n de la v[ií]a p[uú]blica|v[ií]a p[uú]blica|andamio|vallas?)\b/i.test(all),
+  }
+}
+
+const MADRID = /\bmadrid\b/i
+const LABEL_ES_USE: Record<string, string> = { administrativo: 'Administrativo', comercial: 'Comercial', publica_concurrencia: 'Pública Concurrencia', residencial_publico: 'Residencial Público', docente: 'Docente', vivienda: 'Residencial Vivienda', aparcamiento: 'Aparcamiento' }
+
+/**
+ * Spanish (Madrid) licence → questionnaire pre-fill + checklist items.
+ * Periods: the licence's own start/finish periods when stated, else Ordenanza 6/2022 art. 9 defaults for a works licence
+ * (1 year to start, 3 years to finish). The legal period runs from NOTIFICATION, which the resolution itself does not
+ * carry — so the derived dates are counted from the resolution date and say so.
+ */
+export function mapLicence(lic: Licence): ProjectSetupMapping {
+  const prefills: Prefill[] = []
+  const warnings: string[] = [...(lic.warnings ?? [])]
+  const ref = v(lic.document.reference)
+  const authority = v(lic.document.authority)
+  const municipality = v(lic.document.municipality)
+  const decision = v(lic.document.decision)
+  const instrument = v(lic.document.instrument)
+  const decided = v(lic.document.decisionDate)
+  const cite = (n: number | null, page: number | null) => `Expte. ${ref ?? '?'}${n != null ? ` condición ${n}` : ''}${page ? ` p.${page}` : ''}`
+  const source = [authority, municipality && !(authority ?? '').toLowerCase().includes(municipality.toLowerCase()) ? `Ayuntamiento de ${municipality}` : null].filter(Boolean).join(' · ') || 'Ayuntamiento'
+  const ok = (f: PagedField<unknown> | undefined) => (f?.confidence ?? 0) >= 0.8 && !!f?.quote
+  const inMadrid = MADRID.test(`${municipality ?? ''} ${authority ?? ''}`)
+
+  prefills.push({ key: 'jurisdiction', value: 'ES', kind: 'value', label: 'Spain', because: 'Licence issued by a Spanish town hall', confidence: 1, page: null, quote: null, preAccept: true })
+  if (inMadrid) prefills.push({ key: 'esMadrid', value: true, kind: 'value', label: 'City of Madrid', because: 'Issued by the Ayuntamiento de Madrid — Ordenanza 6/2022 applies', ...meta(municipality ? lic.document.municipality : lic.document.authority), preAccept: ok(municipality ? lic.document.municipality : lic.document.authority) })
+  else if (municipality) warnings.push(`Issued by ${municipality}, not the city of Madrid — Coordin only has Madrid's licensing rules; check the town's own ordinance`)
+  const wt = v(lic.proposal.workType)
+  if (wt) prefills.push({ key: 'workType', value: wt, kind: 'value', label: LABEL_WT[wt] ?? wt, because: 'Object of the licence', ...meta(lic.proposal.workType), preAccept: ok(lic.proposal.workType) })
+  const bt = v(lic.proposal.buildingType)
+  if (bt && bt !== 'other') prefills.push({ key: 'buildingType', value: bt, kind: 'value', label: LABEL_BT[bt] ?? bt, because: 'Object of the licence', ...meta(lic.proposal.buildingType), preAccept: ok(lic.proposal.buildingType) })
+  const use = v(lic.proposal.use)
+  if (use) prefills.push({ key: 'esUse', value: use, kind: 'value', label: LABEL_ES_USE[use] ?? use, because: 'Use named in the licence', ...meta(lic.proposal.use), preAccept: ok(lic.proposal.use) })
+  const dw = v(lic.proposal.dwellings)
+  if (dw != null && dw > 1) prefills.push({ key: 'apartments', value: dw, kind: 'value', label: `${dw} dwellings`, because: 'Object of the licence', ...meta(lic.proposal.dwellings), preAccept: ok(lic.proposal.dwellings) })
+  const st = v(lic.proposal.storeys)
+  if (st != null && st > 0) prefills.push({ key: 'storeys', value: st, kind: 'value', label: `${st} storeys`, because: 'Storeys above ground in the licence', ...meta(lic.proposal.storeys), preAccept: ok(lic.proposal.storeys) })
+  const gfa = v(lic.proposal.grossFloorArea)
+  if (gfa != null && gfa > 0) prefills.push({ key: 'grossFloorArea', value: gfa, kind: 'value', label: `${gfa.toLocaleString('en-GB')} m²`, because: 'Superficie construida in the licence', ...meta(lic.proposal.grossFloorArea), preAccept: ok(lic.proposal.grossFloorArea) })
+  const budget = v(lic.proposal.budget)
+  if (budget != null && budget > 0) prefills.push({ key: 'esBudget', value: budget, kind: 'value', label: `€${budget.toLocaleString('en-GB')}`, because: 'Presupuesto de ejecución material in the licence', ...meta(lic.proposal.budget), preAccept: ok(lic.proposal.budget) })
+
+  const conditions: MunicipalCondition[] = []
+  const refused = decision === 'refused' || decision === 'inadmissible'
+  if (refused) {
+    warnings.push(decision === 'refused' ? 'This licence was REFUSED (denegada) — there is no permission to build. The reasons are listed so a new application can address them.' : 'This application was declared INADMISSIBLE — there is no permission to build.')
+    for (const r of lic.refusalReasons ?? []) conditions.push({ topic: `Motivo de denegación${r.number != null ? ` ${r.number}` : ''}`, text: r.text, page: r.page, mandatory: false, citation: `Expte. ${ref ?? '?'} motivo ${r.number ?? '?'}`, source, timing: 'refusal' })
+  } else if (decision === 'withdrawn') {
+    warnings.push('The application was withdrawn or archived (desistimiento / archivo) — there is no licence')
+  } else {
+    for (const c of lic.conditions ?? []) {
+      const timing = licenceConditionTiming(c.text, c.timing)
+      conditions.push({ topic: c.heading?.trim() || ES_TIMING_LABEL[timing] || 'Condición', text: c.text, page: c.page, mandatory: true, citation: cite(c.number, c.page), source, timing })
+    }
+  }
+
+  // Derived: start and finish deadlines, for licences that authorise works
+  const worksLicence = !refused && decision === 'granted' && (instrument === 'licencia_urbanistica' || instrument === 'licencia_basica' || instrument === null)
+  const startStated = v(lic.startMonths), finishStated = v(lic.finishMonths)
+  const startM = startStated ?? (worksLicence && inMadrid ? 12 : null)
+  const finishM = finishStated ?? (worksLicence && inMadrid ? 36 : null)
+  const dateTrusted = (lic.document.decisionDate.confidence ?? 0) >= 0.8 && !!lic.document.decisionDate.quote
+  let startBy: string | null = null
+  if (worksLicence && dateTrusted && decided) {
+    startBy = addMonthsDeadline(decided, startM)
+    const finishBy = addMonthsDeadline(decided, finishM)
+    const basis = (stated: number | null) => (stated != null ? 'as the licence states' : 'Ordenanza 6/2022 art. 9 default, the licence sets none')
+    if (finishBy) conditions.unshift({ topic: 'Plazo de terminación', text: `Finish the works by about ${finishBy} (${finishM} months, ${basis(finishStated)}). Counted here from the resolution date of ${decided.slice(0, 10)}; the legal period runs from notification, so check the notification date. One extension may be requested before it runs out.`, page: lic.finishMonths.page ?? null, mandatory: true, citation: cite(null, lic.finishMonths.page ?? null), source, timing: 'deadline', derived: true })
+    if (startBy) conditions.unshift({ topic: 'Plazo de inicio', text: `Start the works by about ${startBy} (${startM} months, ${basis(startStated)}). Counted here from the resolution date of ${decided.slice(0, 10)}; the legal period runs from notification, so check the notification date. Complete every before-start condition first.`, page: lic.startMonths.page ?? null, mandatory: true, citation: cite(null, lic.startMonths.page ?? null), source, timing: 'deadline', derived: true })
+    if (startBy && startBy < new Date().toISOString().slice(0, 10)) warnings.push(`The period to start works appears to have ended around ${startBy} — unless works began or an extension was granted, the licence may lapse (the city must declare caducidad formally; check its status)`)
+  } else if (worksLicence && decided && !dateTrusted) warnings.push('The resolution date could not be confirmed from the document — work out the start and finish deadlines by hand')
+  else if (worksLicence && !decided) warnings.push('No resolution date found — work out the start and finish deadlines by hand')
+
+  // Derived: approved project documents, as one item to tick against the drawing register
+  const docs = lic.approvedDocuments ?? []
+  if (docs.length && !refused && decision !== 'withdrawn') conditions.push({ topic: 'Documentación aprobada', text: `Build in accordance with the approved project documents: ${docs.map((d) => d.title ? `${d.ref} (${d.title})` : d.ref).join('; ')}`.slice(0, 1200), page: null, mandatory: true, citation: cite(null, null), source, timing: 'compliance', derived: true })
+
+  const sig = licenceSignals((lic.conditions ?? []).map((c) => c.text))
+  if (!refused && decision !== 'withdrawn') {
+    if (instrument === 'licencia_basica') warnings.push('This is a licencia básica — it validates the essential planning parameters only. The full licence is still needed; if it is refused, what was built cannot be used (Ordenanza 6/2022 art. 44–46)')
+    if (sig.executionProject) warnings.push('A condition refers to the proyecto de ejecución — file it, with the statement that it develops the approved project without substantial changes, before works start')
+    if (sig.guarantee) warnings.push('A condition requires a guarantee (garantía / fianza) — lodge it before works start')
+    if (sig.heritage) warnings.push('A condition refers to heritage protection — check the CPPHAN or regional heritage requirements')
+    if (sig.wasteManagement) warnings.push('A condition refers to construction and demolition waste — the waste guarantee and management plan apply')
+    if (sig.streetOccupation) warnings.push('A condition refers to the public street (scaffolding, hoardings) — a separate street-occupation permit and charge may apply')
+    const pre = conditions.filter((c) => c.timing === 'before_start').length
+    if (pre) warnings.push(`${pre} condition${pre > 1 ? 's' : ''} must be met before works start`)
+  }
+  if (v(lic.document.processedVia) === 'ecu') warnings.push('Processed through an Entidad Colaboradora Urbanística (ECU) — keep the ECU certificate with the licence')
+  const parent = v(lic.document.parentLicence)
+  if (parent && !refused) warnings.push(`This licence builds on an earlier one (${parent}) — its conditions still apply. Upload that resolution too.`)
+  if (!ref) warnings.push('File number (expediente) not found — citations will read "Expte. ?"')
+  if (lic.document.kind !== 'licence') warnings.push('This may not be a licence decision')
+  if (!refused && decision === 'granted' && (lic.conditions ?? []).length === 0) warnings.push('No conditions were found — check the resolution and any technical report it refers to')
+
+  return {
+    kind: 'es_licence',
+    document: { number: ref, issuer: authority ?? (municipality ? `Ayuntamiento de ${municipality}` : null), issuedAt: decided, validUntil: startBy, legalBasis: instrument, ehrCode: null, address: v(lic.site.address), parent },
+    prefills,
+    conditions: dedupe(conditions),
+    bounds: { maxHeightM: null, maxStoreys: null, maxFootprint: null, minSetbackM: null },
+    warnings,
+  }
+}
+
+/** Madrid file numbers: "711/2026/01234" (unit / year / number). */
+const EXPTE = /\b(?:n[º°o]\.?\s*(?:de\s*)?expediente|expediente\s*(?:n[º°o]\.?)?|expte\.?)\s*:?\s*(\d{2,4}\/\d{4}\/\d{3,7})/gi
+
+/** Pin document.reference to the "Nº de expediente" phrase when the resolution states exactly one (parent excluded). */
+export function pinExpediente(lic: Licence, pages: string[]): Licence {
+  const found = new Map<string, { page: number; quote: string }>()
+  pages.forEach((text, i) => { for (const m of text.matchAll(EXPTE)) if (!found.has(m[1])) found.set(m[1], { page: i + 1, quote: m[0].replace(/\s+/g, ' ') }) })
+  const parent = lic.document.parentLicence?.value
+  if (parent) found.delete(parent)
+  if (found.size !== 1) return lic
+  const [[reference, src]] = [...found]
+  if (lic.document.reference?.value === reference) return lic
+  return { ...lic, document: { ...lic.document, reference: { value: reference, confidence: 0.95, page: src.page, quote: src.quote } } }
 }

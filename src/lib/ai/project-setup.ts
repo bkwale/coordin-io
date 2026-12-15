@@ -8,10 +8,11 @@ import { createClient } from '@supabase/supabase-js'
 import { prisma } from '@/lib/prisma'
 import { createRun, runAI } from './pipeline'
 import { pdfToPages, paginateText, capPages, IngestError } from './document-ingest'
-import { PlanningConditionsSchema, normalisePlanningConditions, BriefSchema, normaliseBrief, DecisionNoticeSchema, normaliseDecisionNotice } from './schemas-documents'
+import { PlanningConditionsSchema, normalisePlanningConditions, BriefSchema, normaliseBrief, DecisionNoticeSchema, normaliseDecisionNotice, LicenceSchema, normaliseLicence } from './schemas-documents'
 import { DECISION_NOTICE_PROMPT_VERSION, DECISION_NOTICE_SYSTEM, decisionNoticeUser } from './prompts/decision-notice'
+import { LICENCE_PROMPT_VERSION, LICENCE_SYSTEM, licenceUser } from './prompts/licence'
 import { PLANNING_CONDITIONS_SYSTEM, PLANNING_CONDITIONS_PROMPT_VERSION, planningConditionsUser } from './prompts/planning-conditions'
-import { mapPlanningConditions, mapBrief, mapDecisionNotice, guardBriefFigures, pinDocumentNumber, pinApplicationReference, verifyQuotes, type ProjectSetupMapping } from './map-project'
+import { mapPlanningConditions, mapBrief, mapDecisionNotice, mapLicence, guardBriefFigures, pinDocumentNumber, pinApplicationReference, pinExpediente, verifyQuotes, type ProjectSetupMapping } from './map-project'
 import { BRIEF_PROMPT_VERSION, BRIEF_SYSTEM, briefUser } from './prompts/brief'
 import { applyInjectionGuard } from './injection-guard'
 import { assertAiBudget } from './budget'
@@ -21,12 +22,15 @@ import { recordAuditEvent, AuditActions } from '@/lib/audit'
 import { ValidationError, NotFoundError } from '@/lib/errors'
 import { fileLink } from '@/lib/storage-links'
 
-export type SetupDocumentKind = 'planning_conditions' | 'brief' | 'decision_notice'
-export const SETUP_DOCUMENT_KINDS: SetupDocumentKind[] = ['planning_conditions', 'brief', 'decision_notice']
-const PROMPT_VERSION: Record<SetupDocumentKind, string> = { planning_conditions: PLANNING_CONDITIONS_PROMPT_VERSION, brief: BRIEF_PROMPT_VERSION, decision_notice: DECISION_NOTICE_PROMPT_VERSION }
-const TITLE: Record<SetupDocumentKind, string> = { planning_conditions: 'Projekteerimistingimused', brief: 'Brief', decision_notice: 'Planning decision notice' }
-/** How a document is cited in item text: "PT nr 2611802/03126" or "Decision 22/4128". */
-export function docLabel(m: ProjectSetupMapping): string { return m.kind === 'decision_notice' ? `Decision ${m.document.number ?? '?'}` : `PT nr ${m.document.number ?? '?'}` }
+export type SetupDocumentKind = 'planning_conditions' | 'brief' | 'decision_notice' | 'es_licence'
+export const SETUP_DOCUMENT_KINDS: SetupDocumentKind[] = ['planning_conditions', 'brief', 'decision_notice', 'es_licence']
+const PROMPT_VERSION: Record<SetupDocumentKind, string> = { planning_conditions: PLANNING_CONDITIONS_PROMPT_VERSION, brief: BRIEF_PROMPT_VERSION, decision_notice: DECISION_NOTICE_PROMPT_VERSION, es_licence: LICENCE_PROMPT_VERSION }
+const TITLE: Record<SetupDocumentKind, string> = { planning_conditions: 'Projekteerimistingimused', brief: 'Brief', decision_notice: 'Planning decision notice', es_licence: 'Licencia urbanística' }
+/** The kinds of document whose conditions become MUNICIPALITY checklist items. */
+const CONDITION_KINDS: ReadonlyArray<ProjectSetupMapping['kind']> = ['planning_conditions', 'decision_notice', 'es_licence']
+const KIND_NOUN: Record<ProjectSetupMapping['kind'], string> = { planning_conditions: 'planning conditions', decision_notice: 'decision notice', es_licence: 'licence', brief: 'brief' }
+/** How a document is cited in item text: "PT nr 2611802/03126", "Decision 22/4128" or "Expte. 711/2026/01234". */
+export function docLabel(m: ProjectSetupMapping): string { return m.kind === 'decision_notice' ? `Decision ${m.document.number ?? '?'}` : m.kind === 'es_licence' ? `Expte. ${m.document.number ?? '?'}` : `PT nr ${m.document.number ?? '?'}` }
 
 export interface StartProjectSetupInput {
   /** null = read before the project exists (new-project wizard). Nothing is stored; the run is linked when the project is created. */
@@ -131,6 +135,21 @@ export async function executeProjectSetup(runId: string, kind: SetupDocumentKind
     })
   }
 
+  if (kind === 'es_licence') {
+    return runAI(runId, {
+      surface: 'PROJECT_SETUP', createdBy: '', inputSummary: '', promptVersion: LICENCE_PROMPT_VERSION,
+      maxTokens: 16_000,
+      ingest: async (push) => { await readStage(push); return { system: LICENCE_SYSTEM, user: licenceUser(pages), inputForHash: pages.join('\n') } },
+      schema: LicenceSchema,
+      normalise: normaliseLicence,
+      map: (lic) => applyInjectionGuard(verifyQuotes(mapLicence(pinExpediente(lic, pages)), pages), pages),
+      confidenceOf: (lic) => {
+        const f = [lic.document.reference, lic.document.decisionDate, lic.document.decision, lic.document.authority]
+        return f.reduce((a, x) => a + (x?.confidence ?? 0), 0) / f.length
+      },
+    })
+  }
+
   return runAI(runId, {
     surface: 'PROJECT_SETUP', createdBy: '', inputSummary: '', promptVersion: PLANNING_CONDITIONS_PROMPT_VERSION,
     maxTokens: 16_000,
@@ -181,7 +200,7 @@ export async function confirmProjectSetup(input: ConfirmProjectSetupInput) {
   const docInfo = (() => { try { return JSON.parse(run.inputSummary) as { documentId?: string | null } } catch { return {} } })()
 
   // An older planning-conditions document must not supersede a newer one that is already applied
-  const carriesConditions = mapping.kind === 'planning_conditions' || mapping.kind === 'decision_notice'
+  const carriesConditions = CONDITION_KINDS.includes(mapping.kind)
   let replaces: string[] = []
   if (carriesConditions) {
     const others = await prisma.aIRun.findMany({
@@ -194,7 +213,7 @@ export async function confirmProjectSetup(input: ConfirmProjectSetupInput) {
     const newer = prior.find((o) => replaces.includes(o.id) && o.createdAt > run.createdAt)
     if (newer?.mapping) {
       const a = mapping.document.issuedAt, b = newer.mapping.document.issuedAt
-      if (!a || !b || a <= b) throw new ValidationError(`A newer ${mapping.kind === 'decision_notice' ? 'decision notice' : 'planning-conditions document'} (${docLabel(newer.mapping)}) is already applied — upload this one again if it really replaces it`)
+      if (!a || !b || a <= b) throw new ValidationError(`A newer ${mapping.kind === 'planning_conditions' ? 'planning-conditions document' : KIND_NOUN[mapping.kind]} (${docLabel(newer.mapping)}) is already applied — upload this one again if it really replaces it`)
     }
   }
 
@@ -221,7 +240,7 @@ export async function confirmProjectSetup(input: ConfirmProjectSetupInput) {
           const c = mapping.conditions[i]
           return {
             registerId: applied.registerId, origin: 'MUNICIPALITY' as const, section: 'municipal', requirement: c.topic ? `${c.topic}: ${c.text}`.slice(0, 500) : c.text.slice(0, 500),
-            citation: c.citation, source: c.source, because: `AI-extracted from ${c.page ? `page ${c.page} of ` : ''}the ${mapping.kind === 'decision_notice' ? 'decision notice' : 'planning conditions'} — check against the document`, confidence: 'ai',
+            citation: c.citation, source: c.source, because: `AI-extracted from ${c.page ? `page ${c.page} of ` : ''}the ${KIND_NOUN[mapping.kind]} — check against the document`, confidence: 'ai',
             ruleSetVersion: null, ruleId: null, aiRunId: run.id, sortOrder: base + n * 10, comments: c.mandatory ? null : 'Recommended, not mandatory',
           }
         }),
@@ -255,6 +274,13 @@ export async function confirmProjectSetup(input: ConfirmProjectSetupInput) {
  */
 export function supersededRunIds(mapping: ProjectSetupMapping, prior: Array<{ id: string; mapping: ProjectSetupMapping | null }>): string[] {
   if (mapping.kind === 'planning_conditions') return prior.filter((o) => o.mapping?.kind === 'planning_conditions').map((o) => o.id)
+  // Spanish licences: a licence replaces an earlier upload of the same expediente, and the full licence replaces the licencia básica it builds on
+  if (mapping.kind === 'es_licence') {
+    const ref = mapping.document.number
+    const parent = mapping.document.parent ?? null
+    return prior.filter((o) => o.mapping?.kind === 'es_licence' && o.mapping.document.number != null &&
+      (o.mapping.document.number === ref || (o.mapping.document.number === parent && o.mapping.document.legalBasis === 'licencia_basica'))).map((o) => o.id)
+  }
   if (mapping.kind !== 'decision_notice') return []
   const ref = mapping.document.number
   const varies = mapping.document.legalBasis === 'variation_of_condition' ? mapping.document.parent ?? null : null

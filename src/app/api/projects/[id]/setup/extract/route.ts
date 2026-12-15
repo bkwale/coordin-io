@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/projects/[id]/setup/extract
- * multipart/form-data: file (PDF) | text, kind: planning_conditions | decision_notice | brief
+ * multipart/form-data: file (PDF) | text, kind: planning_conditions | decision_notice | es_licence | brief
  * PROJECT_LEAD only (Schneier). The file is stored as a project Document and the run is created in the
  * same transaction; extraction runs in the background — poll /api/ai/runs/[id].
  */
@@ -31,7 +31,7 @@ export const POST = withProjectAccess(async (request: NextRequest, { projectId, 
   let form: FormData
   try { form = await request.formData() } catch { return error(new ValidationError('Could not read the upload')) }
   const kindRaw = String(form.get('kind') ?? 'planning_conditions')
-  if (!(SETUP_DOCUMENT_KINDS as string[]).includes(kindRaw)) return error(new ValidationError('kind must be planning_conditions, decision_notice or brief'))
+  if (!(SETUP_DOCUMENT_KINDS as string[]).includes(kindRaw)) return error(new ValidationError('kind must be planning_conditions, decision_notice, es_licence or brief'))
   const kind = kindRaw as SetupDocumentKind
   const file = form.get('file')
   const text = form.get('text')

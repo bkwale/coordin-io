@@ -63,7 +63,7 @@ export function readingSummary(m: ProjectSetupMapping): { facts: string[]; condi
     f.name && `Project: ${f.name}`,
     f.siteAddress && `Site: ${f.siteAddress}`,
     f.planningAuthority && `Authority: ${f.planningAuthority}`,
-    m.document.number && `${m.kind === 'decision_notice' ? 'Application' : m.kind === 'planning_conditions' ? 'PT nr' : 'Reference'} ${m.document.number}`,
+    m.document.number && `${m.kind === 'decision_notice' ? 'Application' : m.kind === 'planning_conditions' ? 'PT nr' : m.kind === 'es_licence' ? 'Expediente' : 'Reference'} ${m.document.number}`,
     f.numberOfFloors && `${f.numberOfFloors} storeys`,
     f.grossFloorArea && `${f.grossFloorArea} m² gross floor area`,
     f.numberOfUnits && `${f.numberOfUnits} homes`,

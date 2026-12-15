@@ -26,7 +26,7 @@ export const POST = withAuth(async (request: NextRequest, { profile, authUserId 
   let form: FormData
   try { form = await request.formData() } catch { return error(new ValidationError('Could not read the upload')) }
   const kindRaw = String(form.get('kind') ?? 'planning_conditions')
-  if (!(SETUP_DOCUMENT_KINDS as string[]).includes(kindRaw)) return error(new ValidationError('kind must be planning_conditions, decision_notice or brief'))
+  if (!(SETUP_DOCUMENT_KINDS as string[]).includes(kindRaw)) return error(new ValidationError('kind must be planning_conditions, decision_notice, es_licence or brief'))
   const kind = kindRaw as SetupDocumentKind
   const file = form.get('file')
   const text = form.get('text')
